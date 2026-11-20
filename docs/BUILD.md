@@ -197,7 +197,9 @@ evidence (`evidence/linux-build.log` in the phase evidence directory).
 ## No downloads, ever
 
 GQHSM needs none of the cmaketemplate's remote dependencies, and configure
-fetches nothing — by construction, on every OS. Three legs hold this up:
+fetches nothing — by construction, on every OS and ABI the committed stub
+matrix covers: OSX and Windows (Release/Debug) and Linux x86_64 and aarch64
+(Release/Debug). Three legs hold this up:
 
 1. **Defined `ZKLLVM_BUILD_DIR`** — the configure scripts pass
    `-DZKLLVM_BUILD_DIR=<root>/zkLLVM-unused`; a defined value (populated or
@@ -206,12 +208,20 @@ fetches nothing — by construction, on every OS. Three legs hold this up:
    `-DTHIRDPARTY_DIR=<root>/thirdparty`, pinning the thirdparty root inside
    the checkout (the template's default walk-up would escape the workspace).
 3. **Committed stub dirs** — empty `thirdparty/build/<Platform>/<Cfg>[/<abi>]`
-   directories are committed to the repo, satisfying the template's EXISTS
+   directories are committed to the repo (Linux carries both an `x86_64` and
+   an `aarch64` variant per build type), satisfying the template's EXISTS
    probe so its thirdparty curl fetch never runs on any fresh clone.
 
 A detect-only guard in `cmake/CommonBuildParameters.cmake` fails configure if
 the first or third leg is missing (a hand-typed `cmake ..` that somehow got
-past the fetch code). Never configure without the scripts' `-D` flags.
+past the fetch code), or if the probed stub dir is not the committed empty
+stub (a lone `.gitkeep`) — the template's own fetch extracts into the
+workspace `thirdparty/`, so a directory it created can never satisfy the
+guard. Never configure without the scripts' `-D` flags.
+
+The dead-proxy proof contract below holds for every lane in that matrix,
+including Linux aarch64 hosts (Docker on Apple Silicon, Graviton): the
+committed `aarch64` stubs satisfy the EXISTS probe exactly as `x86_64` does.
 
 Proof command (any network fetch attempt dies instantly against the dead
 proxy; a green configure is direct evidence of zero egress):

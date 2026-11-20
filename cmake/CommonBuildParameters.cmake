@@ -23,16 +23,28 @@ endif()
 # CommonCompilerOptions.cmake's suppression must be in effect: a defined
 # ZKLLVM_BUILD_DIR (skips the zkLLVM curl) and an existing committed stub dir
 # (skips the thirdparty curl). ABI_SUBFOLDER_NAME is empty on OSX/Windows and
-# /x86_64 on Linux — identical to how the template itself evaluates the probe.
-if(NOT DEFINED ZKLLVM_BUILD_DIR OR NOT EXISTS "${THIRDPARTY_DIR}/build/${BUILD_PLATFORM_NAME}/${CMAKE_BUILD_TYPE}${ABI_SUBFOLDER_NAME}")
+# /x86_64 or /aarch64 on Linux — identical to how the template itself
+# evaluates the probe. The stub dir must additionally BE the committed empty
+# stub (a lone .gitkeep, no other entries): the template's thirdparty curl
+# extracts into this same thirdparty/ tree, so a directory it created holds
+# release payloads and must fail the guard loudly, not satisfy it.
+set(GQHSM_STUB_DIR "${THIRDPARTY_DIR}/build/${BUILD_PLATFORM_NAME}/${CMAKE_BUILD_TYPE}${ABI_SUBFOLDER_NAME}")
+file(GLOB GQHSM_STUB_ENTRIES "${GQHSM_STUB_DIR}/*")
+list(FILTER GQHSM_STUB_ENTRIES EXCLUDE REGEX "\\.gitkeep$")
+if(NOT DEFINED ZKLLVM_BUILD_DIR
+   OR NOT EXISTS "${GQHSM_STUB_DIR}/.gitkeep"
+   OR NOT GQHSM_STUB_ENTRIES STREQUAL "")
     message(FATAL_ERROR
         "GQHSM configures with NO GeniusVentures downloads, but the no-fetch "
-        "cache is not in effect. Use the documented configure command instead "
-        "of a hand-typed cmake invocation:\n"
+        "cache is not in effect (ZKLLVM_BUILD_DIR undefined, or the thirdparty "
+        "stub dir ${GQHSM_STUB_DIR} is missing or is not the committed empty "
+        "stub). Use the documented configure command instead of a hand-typed "
+        "cmake invocation:\n"
         "  macOS/Linux: scripts/configure.sh {osx|linux} [Release|Debug]\n"
         "  Windows:     scripts\\configure.cmd\n"
         "(they pass -DZKLLVM_BUILD_DIR and -DTHIRDPARTY_DIR; the committed "
-        "thirdparty/build stub dirs supply the EXISTS probe — see docs/BUILD.md)")
+        "thirdparty/build stub dirs — a lone .gitkeep each — supply the "
+        "EXISTS probe; see docs/BUILD.md)")
 endif()
 
 include(${PROJECT_ROOT}/cmake/DotnetToolchain.cmake)   # D-03: msbuild discovery + per-OS install FATAL_ERRORs
