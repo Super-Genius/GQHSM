@@ -66,7 +66,14 @@ if(NOT _msbuild_probe_result EQUAL 0)
     message(FATAL_ERROR
         "MSBuild at '${MSBUILD_EXECUTABLE}' failed the -version probe — ${GQHSM_MSBUILD_INSTALL_HINT}")
 endif()
-# The banner is multi-line; surface just the version line.
-string(REPLACE "\n" ";" _probe_lines "${_msbuild_probe_output}")
-list(GET _probe_lines 0 _msbuild_version_line)
-message(STATUS "MSBuild: ${MSBUILD_EXECUTABLE} (${_msbuild_version_line})")
+# The banner is multi-line; surface just the version line. A launcher that
+# prints its banner to stderr only (stderr is discarded above) leaves the
+# output empty — an unguarded list(GET ... 0) would then abort with a raw
+# CMake stack trace instead of the STATUS line.
+if(_msbuild_probe_output STREQUAL "")
+    message(STATUS "MSBuild: ${MSBUILD_EXECUTABLE} (version banner on stderr)")
+else()
+    string(REPLACE "\n" ";" _probe_lines "${_msbuild_probe_output}")
+    list(GET _probe_lines 0 _msbuild_version_line)
+    message(STATUS "MSBuild: ${MSBUILD_EXECUTABLE} (${_msbuild_version_line})")
+endif()
