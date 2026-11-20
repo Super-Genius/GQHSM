@@ -47,8 +47,8 @@ if(NOT DEFINED ZKLLVM_BUILD_DIR
         "EXISTS probe; see docs/BUILD.md)")
 endif()
 
-include(${PROJECT_ROOT}/cmake/DotnetToolchain.cmake)   # D-03: msbuild discovery + per-OS install FATAL_ERRORs
-include(${PROJECT_ROOT}/cmake/DotnetTargets.cmake)     # D-02: two ordered msbuild solution targets
+include("${PROJECT_ROOT}/cmake/DotnetToolchain.cmake")   # D-03: msbuild discovery + per-OS install FATAL_ERRORs
+include("${PROJECT_ROOT}/cmake/DotnetTargets.cmake")     # D-02: two ordered msbuild solution targets
 
 # ctest must exist even though GQHSM has no native test framework in Phase 1:
 # Phase-4 CI runs `ctest --no-tests=error`, and the gqhsm_artifacts row below
@@ -61,10 +61,12 @@ if(NOT DEFINED BUILD_TESTING OR BUILD_TESTING)
     # exist at its natural OutputPath AND be newer than the CMake cache —
     # stale pre-2010 binaries can never fake a green build (CI-04 seed).
     # Runs in script mode; see cmake/AssertArtifacts.cmake for the list.
+    # Every expansion below is quoted (as "-DCONFIG=..." already was) so each
+    # flag stays one argument even if the path ever contains a semicolon.
     add_test(NAME gqhsm_artifacts
         COMMAND ${CMAKE_COMMAND}
-            -DWORKSPACE_ROOT=${PROJECT_ROOT}
+            "-DWORKSPACE_ROOT=${PROJECT_ROOT}"
             "-DCONFIG=$<CONFIG>"
-            -DCMAKE_CACHE_FILE=${CMAKE_BINARY_DIR}/CMakeCache.txt
-            -P ${PROJECT_ROOT}/cmake/AssertArtifacts.cmake)
+            "-DCMAKE_CACHE_FILE=${CMAKE_BINARY_DIR}/CMakeCache.txt"
+            -P "${PROJECT_ROOT}/cmake/AssertArtifacts.cmake")
 endif()
