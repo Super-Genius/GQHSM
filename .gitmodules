@@ -4,3 +4,6 @@
 [submodule "StateProto"]
 	path = StateProto
 	url = https://github.com/klhurley/StateProto.git
+[submodule "build"]
+	path = build
+	url = https://github.com/GeniusVentures/cmaketemplate.git
