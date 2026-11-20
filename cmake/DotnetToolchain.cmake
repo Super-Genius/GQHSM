@@ -30,7 +30,10 @@ if(WIN32)
             OUTPUT_STRIP_TRAILING_WHITESPACE)
         if(_vswhere_result EQUAL 0 AND NOT _vswhere_output STREQUAL "")
             # -find can list one path per line; the -latest query's first hit
-            # is the instance we want.
+            # is the instance we want. Strip CR first: vswhere emits CRLF, and
+            # OUTPUT_STRIP_TRAILING_WHITESPACE only trims the final line
+            # ending, leaving \r glued to every non-final path.
+            string(REPLACE "\r" "" _vswhere_output "${_vswhere_output}")
             string(REPLACE "\n" ";" _msbuild_candidates "${_vswhere_output}")
             list(GET _msbuild_candidates 0 MSBUILD_EXECUTABLE)
         endif()
