@@ -56,17 +56,20 @@ include("${PROJECT_ROOT}/cmake/DotnetTargets.cmake")     # D-02: two ordered msb
 # design — a configure without ctest would silently break that protocol.
 enable_testing()
 
-if(NOT DEFINED BUILD_TESTING OR BUILD_TESTING)
-    # BUILD-01/BUILD-04 gate: after a build, every expected assembly must
-    # exist at its natural OutputPath AND be newer than the CMake cache —
-    # stale pre-2010 binaries can never fake a green build (CI-04 seed).
-    # Runs in script mode; see cmake/AssertArtifacts.cmake for the list.
-    # Every expansion below is quoted (as "-DCONFIG=..." already was) so each
-    # flag stays one argument even if the path ever contains a semicolon.
-    add_test(NAME gqhsm_artifacts
-        COMMAND ${CMAKE_COMMAND}
-            "-DWORKSPACE_ROOT=${PROJECT_ROOT}"
-            "-DCONFIG=$<CONFIG>"
-            "-DCMAKE_CACHE_FILE=${CMAKE_BINARY_DIR}/CMakeCache.txt"
-            -P "${PROJECT_ROOT}/cmake/AssertArtifacts.cmake")
-endif()
+# BUILD-01/BUILD-04 gate: after a build, every expected assembly must
+# exist at its natural OutputPath AND be newer than the CMake cache —
+# stale pre-2010 binaries can never fake a green build (CI-04 seed).
+# Runs in script mode; see cmake/AssertArtifacts.cmake for the list.
+# Registered unconditionally: this row is a build-output gate, not a native
+# test, so BUILD_TESTING (a published cache knob for native C++ tests, of
+# which GQHSM has none) must not be able to remove it — with the gate, a
+# -DBUILD_TESTING=OFF configure would yield zero tests and fail Phase-4's
+# `ctest --no-tests=error` with "no tests were found".
+# Every expansion below is quoted (as "-DCONFIG=..." already is) so each
+# flag stays one argument even if the path ever contains a semicolon.
+add_test(NAME gqhsm_artifacts
+    COMMAND ${CMAKE_COMMAND}
+        "-DWORKSPACE_ROOT=${PROJECT_ROOT}"
+        "-DCONFIG=$<CONFIG>"
+        "-DCMAKE_CACHE_FILE=${CMAKE_BINARY_DIR}/CMakeCache.txt"
+        -P "${PROJECT_ROOT}/cmake/AssertArtifacts.cmake")
