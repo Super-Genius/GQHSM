@@ -46,57 +46,153 @@ brew install mono mono-libgdiplus
 brew install --cask xquartz
 ```
 
-### Linux (build + runtime)
-
-Official Mono apt repo (`stable-focal`) — Ubuntu's distro Mono has no usable
-msbuild for this tree:
-
-```bash
-sudo apt install -y gnupg ca-certificates curl
-curl -fsSL https://download.mono-project.com/repo/xamarin.gpg | sudo gpg --dearmor -o /usr/share/keyrings/mono.gpg
-echo "deb [signed-by=/usr/share/keyrings/mono.gpg] https://download.mono-project.com/repo/ubuntu stable-focal main" \
-  | sudo tee /etc/apt/sources.list.d/mono-official-stable.list
-sudo apt update
-sudo apt install -y mono-complete msbuild libgdiplus \
-  libx11-6 libxext6 libxrender1 libfontconfig1
-```
-
-### Windows
-
-Visual Studio 2022 with the .NET 4.8 targeting pack (MSBuild is discovered
-via vswhere at configure time):
-
-```bat
-vs_buildtools.exe --quiet --wait --norestart ^
-  --add Microsoft.VisualStudio.Workload.ManagedDesktopBuildTools ^
-  --add Microsoft.Component.MSBuild ^
-  --add Microsoft.Net.Component.4.8.TargetingPack
-```
-
-Configure fails with the per-OS install command above if msbuild is missing —
-configure never downloads a toolchain.
+Windows and Linux toolchain installs are step 1 of their clean-build
+runbooks below. Configure fails loudly (naming the per-OS install command)
+if msbuild is missing — configure never downloads a toolchain.
 
 ## Configure and build
 
-macOS/Linux:
+macOS (the proven lane; Windows and Linux live in their runbooks below):
 
 ```bash
-scripts/configure.sh osx            # or: linux; optional 2nd arg Release|Debug (default Release)
+scripts/configure.sh osx            # optional 2nd arg Release|Debug (default Release)
 cmake --build build/OSX/Release     # runs gqhsm_qf4net, then gqhsm_h2d
 ctest --test-dir build/OSX/Release --output-on-failure --no-tests=error
-```
-
-Windows (from the repo root):
-
-```bat
-scripts\configure.cmd
-cmake --build build\Windows\Release --config Release
-ctest --test-dir build\Windows\Release -C Release --output-on-failure --no-tests=error
 ```
 
 The `gqhsm_artifacts` ctest row asserts all 12 expected outputs exist at their
 natural OutputPaths and are newer than the CMake cache — stale pre-existing
 binaries can never fake a green build.
+
+## Windows and Linux clean-build runbooks
+
+Each runbook below is a complete clean-machine sequence for its lane. The
+command shapes are macOS-proven (2026-11-20): the configure contract, build,
+and ctest forms are exactly what the macOS lane proved under a dead proxy
+during Phase 1; nothing in the later macOS plans changed a command. The
+Windows and Linux executions themselves are PENDING-OWNER — no such machine
+was reachable overnight — and a lane counts as done ONLY when its full
+console log exists as evidence, never by inference.
+
+Precondition for both lanes: the root branch `gsd/phase-1-build-enablement`
+must be pushed and must carry the submodule gitlink bumps (the plan 01-06
+integration commit). Until that commit lands, a recursive clone checks out
+the pre-fix qf4net/StateProto commits and the build fails on the old
+project defects.
+
+### Windows runbook (macOS-proven command set on 2026-11-20)
+
+1. Install the toolchain — Visual Studio 2022 (or the Build Tools sku) with
+   MSBuild and the .NET Framework 4.8 targeting pack, from the official
+   Microsoft installer. Configure discovers MSBuild via vswhere:
+
+   ```bat
+   vs_buildtools.exe --quiet --wait --norestart ^
+     --add Microsoft.VisualStudio.Workload.ManagedDesktopBuildTools ^
+     --add Microsoft.Component.MSBuild ^
+     --add Microsoft.Net.Component.4.8.TargetingPack
+   ```
+
+2. Clean recursive clone at the phase branch (CMake >= 3.22 and git
+   required):
+
+   ```bat
+   git clone --recursive -b gsd/phase-1-build-enablement https://github.com/klhurley/GQHSM.git
+   cd GQHSM
+   ```
+
+3. Configure (from the repo root):
+
+   ```bat
+   scripts\configure.cmd
+   ```
+
+4. Build. Expect the two msbuild invocations in order — `qf4Net.sln` first,
+   then `H2D.sln` (target `gqhsm_qf4net`, then `gqhsm_h2d`):
+
+   ```bat
+   cmake --build build\Windows\Release --config Release
+   ```
+
+5. Test. Expect exactly one ctest row, `gqhsm_artifacts` (12 artifacts
+   present and newer than the CMake cache):
+
+   ```bat
+   ctest --test-dir build\Windows\Release -C Release --output-on-failure --no-tests=error
+   ```
+
+6. No-fetch proof (dead proxy): every proxy variable points at the discard
+   port, so any network fetch attempt dies instantly; a configure that gets
+   past project setup with zero fetch lines is direct evidence of no egress:
+
+   ```bat
+   set HTTPS_PROXY=http://127.0.0.1:9
+   set HTTP_PROXY=http://127.0.0.1:9
+   set https_proxy=http://127.0.0.1:9
+   set http_proxy=http://127.0.0.1:9
+   cmake -S build\Windows -B %TEMP%\gqhsm-nofetch-proof -G "Visual Studio 17 2022" -A x64 ^
+     -DCMAKE_BUILD_TYPE=Release ^
+     -DZKLLVM_BUILD_DIR=%CD%\zkLLVM-unused -DTHIRDPARTY_DIR=%CD%\thirdparty
+   ```
+
+Save the full console output of steps 3-6 — it becomes the lane's build
+evidence (`evidence/windows-build.log` in the phase evidence directory).
+
+### Linux runbook (macOS-proven command set on 2026-11-20)
+
+1. Install the toolchain from the official Mono apt repo (`stable-focal`;
+   Ubuntu's distro Mono ships no usable msbuild for this tree):
+
+   ```bash
+   sudo apt install -y gnupg ca-certificates curl
+   curl -fsSL https://download.mono-project.com/repo/xamarin.gpg | sudo gpg --dearmor -o /usr/share/keyrings/mono.gpg
+   echo "deb [signed-by=/usr/share/keyrings/mono.gpg] https://download.mono-project.com/repo/ubuntu stable-focal main" \
+     | sudo tee /etc/apt/sources.list.d/mono-official-stable.list
+   sudo apt update
+   sudo apt install -y mono-complete msbuild libgdiplus \
+     libx11-6 libxext6 libxrender1 libfontconfig1
+   ```
+
+2. Clean recursive clone at the phase branch:
+
+   ```bash
+   git clone --recursive -b gsd/phase-1-build-enablement https://github.com/klhurley/GQHSM.git
+   cd GQHSM
+   ```
+
+3. Configure:
+
+   ```bash
+   scripts/configure.sh linux
+   ```
+
+4. Build. Expect the two msbuild invocations in order — `qf4Net.sln` first,
+   then `H2D.sln`:
+
+   ```bash
+   cmake --build build/Linux/Release
+   ```
+
+5. Test. Expect exactly one ctest row, `gqhsm_artifacts`:
+
+   ```bash
+   ctest --test-dir build/Linux/Release --output-on-failure --no-tests=error
+   ```
+
+6. No-fetch proof (dead proxy — the same four proxy variables, which any
+   fetch attempt would have to traverse):
+
+   ```bash
+   HTTPS_PROXY=http://127.0.0.1:9 HTTP_PROXY=http://127.0.0.1:9 \
+   https_proxy=http://127.0.0.1:9 http_proxy=http://127.0.0.1:9 cmake \
+     -S build/Linux -B /tmp/gqhsm-nofetch-proof -G Ninja \
+     -DCMAKE_BUILD_TYPE=Release \
+     -DZKLLVM_BUILD_DIR="$PWD/zkLLVM-unused" \
+     -DTHIRDPARTY_DIR="$PWD/thirdparty"
+   ```
+
+Save the full console output of steps 3-6 — it becomes the lane's build
+evidence (`evidence/linux-build.log` in the phase evidence directory).
 
 ## No downloads, ever
 
