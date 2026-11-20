@@ -17,10 +17,12 @@ CMakeLists.txt fails loudly). Always configure through the scripts below.
 
 ## Toolchain prerequisites
 
-CMake ≥ 3.22 and git are required everywhere. The `project(... LANGUAGES C CXX)`
-in the template entry points also needs a working native C/C++ toolchain
-(Apple clang via full Xcode on macOS, gcc/clang on Linux, MSVC via the VS
-generator on Windows).
+CMake ≥ 3.22 and git are required everywhere. The macOS/Linux configure
+scripts drive the Ninja generator, so Ninja must be installed there too
+(`ninja-build` on Linux; `brew install ninja` or CMake's bundled copy on
+macOS). The `project(... LANGUAGES C CXX)` in the template entry points also
+needs a working native C/C++ toolchain (Apple clang via full Xcode on macOS,
+gcc/clang on Linux, MSVC via the VS generator on Windows).
 
 ### macOS (build toolchain)
 
@@ -140,10 +142,12 @@ evidence (`evidence/windows-build.log` in the phase evidence directory).
 
 ### Linux runbook (macOS-proven command set on 2026-11-20)
 
-1. Install the toolchain from the official Mono apt repo (`stable-focal`;
-   Ubuntu's distro Mono ships no usable msbuild for this tree):
+1. Install the toolchain — cmake, ninja, a C/C++ compiler, then Mono from the
+   official Mono apt repo (`stable-focal`; Ubuntu's distro Mono ships no
+   usable msbuild for this tree):
 
    ```bash
+   sudo apt install -y cmake ninja-build build-essential
    sudo apt install -y gnupg ca-certificates curl
    curl -fsSL https://download.mono-project.com/repo/xamarin.gpg | sudo gpg --dearmor -o /usr/share/keyrings/mono.gpg
    echo "deb [signed-by=/usr/share/keyrings/mono.gpg] https://download.mono-project.com/repo/ubuntu stable-focal main" \
@@ -152,6 +156,10 @@ evidence (`evidence/windows-build.log` in the phase evidence directory).
    sudo apt install -y mono-complete msbuild libgdiplus \
      libx11-6 libxext6 libxrender1 libfontconfig1
    ```
+
+   (`configure.sh` configures with `-G Ninja` and the template entry runs
+   `project(... LANGUAGES C CXX)`, so a clean machine needs all of cmake,
+   ninja-build, and build-essential before step 3.)
 
 2. Clean recursive clone at the phase branch:
 
