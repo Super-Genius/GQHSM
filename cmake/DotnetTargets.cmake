@@ -1,29 +1,31 @@
-# D-02 — the two ordered msbuild solution targets. Exactly two targets, one
-# per solution: msbuild is already incremental, so these are always-run
-# add_custom_targets with no stamp files. The order is MANDATORY — the H2D
-# projects reference qf4net/bin/<cfg>/qf4Net.dll via HintPath (a file edge
-# MSBuild cannot see across solutions), so gqhsm_h2d depends on gqhsm_qf4net.
+# D-02/D-13 — the two ordered dotnet solution targets. Exactly two targets,
+# one per solution: dotnet build is already incremental, so these are
+# always-run add_custom_targets with no stamp files. The order is
+# defense-in-depth, not load-bearing: MurphyPA.H2D.QF4NetExtensions carries a
+# cross-repo ProjectReference to qf4net/qf4Net.csproj, which can order the
+# engine build inside the H2D.sln build by itself — gqhsm_h2d still DEPENDS on
+# gqhsm_qf4net so the two solutions can never interleave.
 #
-# /p:Deterministic=false (D-05): the tree's AssemblyInfo.cs files declare
-# wildcard versions ("1.0.*"), which deterministic builds reject. COMMAND is
-# the direct executable argv on every platform, never a shell wrapper —
-# native Windows runs build commands via CreateProcess, where a POSIX shell
-# invocation cannot work. $<CONFIG> resolves per-generator: Ninja maps
-# CMAKE_BUILD_TYPE, the VS generator maps --config at build time.
+# Deterministic=false lives in the csprojs that keep their AssemblyInfo.cs
+# wildcard versions — no property flags on the command line. The repo-root
+# global.json pin applies to both invocations via the SDK's upward walk from
+# each WORKING_DIRECTORY. COMMAND is the direct executable argv on every
+# platform, never a shell wrapper — native Windows runs build commands via
+# CreateProcess, where a POSIX shell invocation cannot work. $<CONFIG>
+# resolves per-generator: Ninja maps CMAKE_BUILD_TYPE, the VS generator maps
+# --config at build time.
 
 add_custom_target(gqhsm_qf4net ALL
-    COMMAND "${MSBUILD_EXECUTABLE}" qf4Net.sln /nologo /verbosity:minimal
-            "/p:Configuration=$<CONFIG>" "/p:Platform=Any CPU" "/p:Deterministic=false"
+    COMMAND "${DOTNET_EXECUTABLE}" build qf4Net.sln --nologo -v:m -c "$<CONFIG>"
     WORKING_DIRECTORY "${PROJECT_ROOT}/qf4net"
     COMMENT "Building qf4Net.sln (qf4Net, TestXMLLoader, SampleLighter)"
     USES_TERMINAL VERBATIM
 )
 
 add_custom_target(gqhsm_h2d ALL
-    COMMAND "${MSBUILD_EXECUTABLE}" H2D.sln /nologo /verbosity:minimal
-            "/p:Configuration=$<CONFIG>" "/p:Platform=Any CPU" "/p:Deterministic=false"
+    COMMAND "${DOTNET_EXECUTABLE}" build H2D.sln --nologo -v:m -c "$<CONFIG>"
     WORKING_DIRECTORY "${PROJECT_ROOT}/StateProto/MurphyPA/Modelling/H2D/src"
     DEPENDS gqhsm_qf4net
-    COMMENT "Building H2D.sln (6 projects)"
+    COMMENT "Building H2D.sln (Interfaces, Implementation, QF4NetExtensions, GdiShim)"
     USES_TERMINAL VERBATIM
 )

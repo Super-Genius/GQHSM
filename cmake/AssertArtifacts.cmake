@@ -9,9 +9,6 @@
 #   WORKSPACE_ROOT    GQHSM repo root
 #   CONFIG            build configuration being tested (Debug/Release)
 #   CMAKE_CACHE_FILE  CMakeCache.txt of the configuring tree (freshness base)
-#
-# "MurphaPA.H2D.QF4NetExtensions.dll" is not a typo — the AssemblyName in
-# MurphyPA.H2D.QF4NetExtensions.csproj really is misspelled; assert as-built.
 
 if(NOT DEFINED WORKSPACE_ROOT OR NOT DEFINED CONFIG OR NOT DEFINED CMAKE_CACHE_FILE)
     message(FATAL_ERROR
@@ -23,22 +20,17 @@ if(NOT EXISTS "${CMAKE_CACHE_FILE}")
     message(FATAL_ERROR "CMake cache not found: ${CMAKE_CACHE_FILE}")
 endif()
 
-# The 12 expected outputs (9 product assemblies + 3 .exe.config), at the
-# csproj-declared OutputPaths: qf4net projects emit under their own bin/,
-# the six H2D projects share StateProto/bin/.
+# The 7 expected product assemblies of the net9 tree (the engine + 2 consoles
+# in qf4net, the H2D trio + GdiShim in StateProto), each at its SDK-style
+# project's bin/<Config>/net9.0 output path.
 set(GQHSM_EXPECTED_ARTIFACTS
-    "qf4net/bin/${CONFIG}/qf4Net.dll"
-    "qf4net/SampleLighter/bin/${CONFIG}/SampleLighter.exe"
-    "qf4net/SampleLighter/bin/${CONFIG}/SampleLighter.exe.config"
-    "qf4net/TestXMLLoader/bin/${CONFIG}/TestXMLLoader.exe"
-    "qf4net/TestXMLLoader/bin/${CONFIG}/TestXMLLoader.exe.config"
-    "StateProto/bin/${CONFIG}/StateProto.exe"
-    "StateProto/bin/${CONFIG}/StateProto.exe.config"
-    "StateProto/bin/${CONFIG}/MurphyPA.H2D.Interfaces.dll"
-    "StateProto/bin/${CONFIG}/MurphyPA.H2D.Implementation.dll"
-    "StateProto/bin/${CONFIG}/MurphyPA.H2D.StateInteraction.dll"
-    "StateProto/bin/${CONFIG}/MurphyPA.H2D.TestApp.dll"
-    "StateProto/bin/${CONFIG}/MurphaPA.H2D.QF4NetExtensions.dll"
+    "qf4net/bin/${CONFIG}/net9.0/qf4Net.dll"
+    "qf4net/SampleLighter/bin/${CONFIG}/net9.0/SampleLighter.dll"
+    "qf4net/TestXMLLoader/bin/${CONFIG}/net9.0/TestXMLLoader.dll"
+    "StateProto/MurphyPA/Modelling/H2D/src/MurphyPA.H2D.Interfaces/bin/${CONFIG}/net9.0/MurphyPA.H2D.Interfaces.dll"
+    "StateProto/MurphyPA/Modelling/H2D/src/MurphyPA.H2D.Implementation/bin/${CONFIG}/net9.0/MurphyPA.H2D.Implementation.dll"
+    "StateProto/MurphyPA/Modelling/H2D/src/MurphyPA.H2D.QF4NetExtensions/bin/${CONFIG}/net9.0/MurphyPA.H2D.QF4NetExtensions.dll"
+    "StateProto/MurphyPA/Modelling/H2D/src/MurphyPA.H2D.GdiShim/bin/${CONFIG}/net9.0/MurphyPA.H2D.GdiShim.dll"
 )
 
 file(TIMESTAMP "${CMAKE_CACHE_FILE}" GQHSM_CACHE_MTIME "%Y-%m-%dT%H:%M:%S" UTC)

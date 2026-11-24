@@ -1,79 +1,63 @@
-# D-03 — MSBuild discovery. GQHSM's only build tool is msbuild: VS2022's
-# MSBuild.exe on Windows (found via vswhere — it is never on PATH), Mono's
-# msbuild on macOS/Linux. Discovery NEVER downloads anything: when the tool is
-# missing, configure fails with the exact per-OS install command instead.
+# D-03 — dotnet discovery. GQHSM's only build tool is the dotnet CLI from the
+# .NET SDK 9, pinned to 9.0.321 by the repo-root global.json (found by the
+# SDK's upward directory walk from any working directory inside the repo).
+# Discovery NEVER downloads anything: when the tool is missing, configure
+# fails with the exact per-OS install command instead.
 
 # Single home for the per-OS remediation text (mirrored word-for-word in
 # docs/BUILD.md — keep the two in sync when editing).
 if(WIN32)
-    set(GQHSM_MSBUILD_INSTALL_HINT
-        "install Visual Studio 2022 with the .NET 4.8 targeting pack — see docs/BUILD.md")
-elseif(APPLE)
-    set(GQHSM_MSBUILD_INSTALL_HINT
-        "install the Mono 6.12 MDK .pkg from https://download.mono-project.com (Rosetta 2 required on Apple Silicon) — see docs/BUILD.md")
+    set(GQHSM_DOTNET_INSTALL_HINT
+        "winget install Microsoft.DotNet.SDK.9 (or the Visual Studio installer's .NET SDK 9 component) — see docs/BUILD.md")
 else()
-    set(GQHSM_MSBUILD_INSTALL_HINT
-        "sudo apt install mono-complete msbuild from the official Mono apt repo (stable-focal) — see docs/BUILD.md")
+    set(GQHSM_DOTNET_INSTALL_HINT
+        "install the .NET SDK 9 user-space with dotnet-install.sh and export DOTNET_ROOT=<install-dir> (default ~/.dotnet) — see docs/BUILD.md")
 endif()
 
-if(WIN32)
-    # vswhere ships with every VS2017+ install; it is the only reliable way to
-    # locate MSBuild.exe without a VS Developer prompt.
-    find_program(VSWHERE_EXECUTABLE
-        NAMES vswhere.exe
-        HINTS "$ENV{ProgramFiles(x86)}/Microsoft Visual Studio/Installer")
-    if(VSWHERE_EXECUTABLE)
-        execute_process(
-            COMMAND "${VSWHERE_EXECUTABLE}" -latest -products * -requires Microsoft.Component.MSBuild -find "MSBuild\\**\\Bin\\MSBuild.exe"
-            RESULT_VARIABLE _vswhere_result
-            OUTPUT_VARIABLE _vswhere_output
-            OUTPUT_STRIP_TRAILING_WHITESPACE)
-        if(_vswhere_result EQUAL 0 AND NOT _vswhere_output STREQUAL "")
-            # -find can list one path per line; the -latest query's first hit
-            # is the instance we want. Strip CR first: vswhere emits CRLF, and
-            # OUTPUT_STRIP_TRAILING_WHITESPACE only trims the final line
-            # ending, leaving \r glued to every non-final path.
-            string(REPLACE "\r" "" _vswhere_output "${_vswhere_output}")
-            string(REPLACE "\n" ";" _msbuild_candidates "${_vswhere_output}")
-            list(GET _msbuild_candidates 0 MSBUILD_EXECUTABLE)
-        endif()
-    endif()
-else()
-    # Mono framework installs put msbuild next to mono, usually not on PATH;
-    # /usr/bin covers the Linux apt layout. Homebrew/distro Mono ship NO
-    # msbuild — the execution probe below rejects those loudly.
-    find_program(MSBUILD_EXECUTABLE
-        NAMES msbuild
-        HINTS /Library/Frameworks/Mono.framework/Versions/Current/bin /usr/bin)
+# dotnet is user-space and NOT on this machine's default PATH: probe the
+# DOTNET_ROOT convention first, then the user-space default (~/.dotnet), then
+# the system install prefixes. Windows installs put dotnet.exe on the system
+# PATH (Program Files\dotnet), which find_program's default search resolves.
+find_program(DOTNET_EXECUTABLE
+    NAMES dotnet
+    HINTS "$ENV{DOTNET_ROOT}" "$ENV{HOME}/.dotnet"
+          /usr/local/share/dotnet /usr/share/dotnet /usr/lib/dotnet)
+
+set(DOTNET_EXECUTABLE "${DOTNET_EXECUTABLE}" CACHE FILEPATH
+    "dotnet executable (SDK 9, pinned 9.0.321 by the root global.json) that builds qf4Net.sln and H2D.sln")
+
+if(NOT DOTNET_EXECUTABLE)
+    message(FATAL_ERROR "dotnet not found — ${GQHSM_DOTNET_INSTALL_HINT}")
 endif()
 
-set(MSBUILD_EXECUTABLE "${MSBUILD_EXECUTABLE}" CACHE FILEPATH
-    "MSBuild executable that builds qf4Net.sln and H2D.sln")
-
-if(NOT MSBUILD_EXECUTABLE)
-    message(FATAL_ERROR "MSBuild not found — ${GQHSM_MSBUILD_INSTALL_HINT}")
-endif()
-
-# Probe by execution: discovery alone trusts a launcher that may be broken
-# (arm64/x86_64 mismatch without Rosetta, partial Mono installs).
+# Probe by execution, from the build tree so the SDK's upward walk applies the
+# repo-root global.json pin: discovery alone trusts a launcher that may be
+# broken (partial installs, wrong architecture). The pin itself (9.0.321 +
+# rollForward latestPatch) is enforced by the SDK muxer at EVERY invocation
+# from anywhere in the repo; this probe guards major/minor drift and broken
+# installs without rejecting a legitimately patch-rolled machine — an equality
+# check here would wrongly reject 9.0.322-onward patch installs (RUN-02).
 execute_process(
-    COMMAND "${MSBUILD_EXECUTABLE}" -version
-    RESULT_VARIABLE _msbuild_probe_result
-    OUTPUT_VARIABLE _msbuild_probe_output
+    COMMAND "${DOTNET_EXECUTABLE}" --version
+    WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
+    RESULT_VARIABLE _dotnet_probe_result
+    OUTPUT_VARIABLE _dotnet_probe_output
     OUTPUT_STRIP_TRAILING_WHITESPACE
     ERROR_QUIET)
-if(NOT _msbuild_probe_result EQUAL 0)
+if(NOT _dotnet_probe_result EQUAL 0)
     message(FATAL_ERROR
-        "MSBuild at '${MSBUILD_EXECUTABLE}' failed the -version probe — ${GQHSM_MSBUILD_INSTALL_HINT}")
+        "dotnet at '${DOTNET_EXECUTABLE}' failed the --version probe (root global.json pins SDK 9.0.321, rollForward latestPatch) — ${GQHSM_DOTNET_INSTALL_HINT}")
 endif()
-# The banner is multi-line; surface just the version line. A launcher that
-# prints its banner to stderr only (stderr is discarded above) leaves the
-# output empty — an unguarded list(GET ... 0) would then abort with a raw
-# CMake stack trace instead of the STATUS line.
-if(_msbuild_probe_output STREQUAL "")
-    message(STATUS "MSBuild: ${MSBUILD_EXECUTABLE} (version banner on stderr)")
+# Unlike the old multi-line version banner, dotnet --version prints exactly
+# one line to stdout; a launcher that still leaves the output empty is a
+# broken install — fail with the hint instead of a raw CMake stack trace
+# (WR-02 guard).
+if(_dotnet_probe_output STREQUAL "")
+    message(FATAL_ERROR
+        "dotnet at '${DOTNET_EXECUTABLE}' printed no version — ${GQHSM_DOTNET_INSTALL_HINT}")
+elseif(NOT _dotnet_probe_output MATCHES "^9\\.0\\.")
+    message(FATAL_ERROR
+        "dotnet at '${DOTNET_EXECUTABLE}' reports SDK ${_dotnet_probe_output}, but GQHSM builds on the 9.0 feature band (root global.json pins 9.0.321, rollForward latestPatch) — ${GQHSM_DOTNET_INSTALL_HINT}")
 else()
-    string(REPLACE "\n" ";" _probe_lines "${_msbuild_probe_output}")
-    list(GET _probe_lines 0 _msbuild_version_line)
-    message(STATUS "MSBuild: ${MSBUILD_EXECUTABLE} (${_msbuild_version_line})")
+    message(STATUS "dotnet: ${DOTNET_EXECUTABLE} (SDK ${_dotnet_probe_output})")
 endif()

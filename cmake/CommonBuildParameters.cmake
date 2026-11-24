@@ -47,8 +47,8 @@ if(NOT DEFINED ZKLLVM_BUILD_DIR
         "EXISTS probe; see docs/BUILD.md)")
 endif()
 
-include("${PROJECT_ROOT}/cmake/DotnetToolchain.cmake")   # D-03: msbuild discovery + per-OS install FATAL_ERRORs
-include("${PROJECT_ROOT}/cmake/DotnetTargets.cmake")     # D-02: two ordered msbuild solution targets
+include("${PROJECT_ROOT}/cmake/DotnetToolchain.cmake")   # D-03: dotnet discovery + per-OS install FATAL_ERRORs
+include("${PROJECT_ROOT}/cmake/DotnetTargets.cmake")     # D-02/D-13: two ordered dotnet solution targets
 
 # ctest must exist even though GQHSM has no native test framework in Phase 1:
 # Phase-4 CI runs `ctest --no-tests=error`, and the gqhsm_artifacts row below
@@ -73,3 +73,78 @@ add_test(NAME gqhsm_artifacts
         "-DCONFIG=$<CONFIG>"
         "-DCMAKE_CACHE_FILE=${CMAKE_BINARY_DIR}/CMakeCache.txt"
         -P "${PROJECT_ROOT}/cmake/AssertArtifacts.cmake")
+
+# RUN-01 corpus/harness rows (dotnet wiring): ctest EXECUTES the built console
+# drivers, so a stale binary cannot fake a green row — it would not print the
+# markers. Six TestXMLLoader rows cover the tracked corpus (the five
+# StateMachine-rooted documents print GQHSM-LOADED; LighterFrame is a container
+# document whose driver-level shape guard prints GQHSM-CONTAINER), and one
+# SampleLighter row runs the headless harness through all five phases (the
+# final valve-released marker proves the whole sequence ran; flame ignition is
+# deliberately NOT asserted — the timer-vs-poll observation is carried to
+# Phase 3). Registered unconditionally for the same reason as gqhsm_artifacts
+# above: these are build-output gates, not native tests, so BUILD_TESTING must
+# not be able to strip them (the --no-tests=error protocol). DOTNET_ROOT is
+# injected on every row — the user-space SDK is deliberately not assumed to be
+# on PATH, mirroring the cmake discovery hints. The corpus rows run from the
+# TestXMLLoader output directory and SampleLighter from its own (ClassHandler
+# resolves XMLStateMachines relative to CWD). Every expansion is quoted so
+# each stays one argument.
+get_filename_component(GQHSM_DOTNET_DIR "${DOTNET_EXECUTABLE}" DIRECTORY)
+set(GQHSM_TESTXMLLOADER_OUT "${PROJECT_ROOT}/qf4net/TestXMLLoader/bin/$<CONFIG>/net9.0")
+
+add_test(NAME gqhsm_corpus_air
+    COMMAND "${DOTNET_EXECUTABLE}" "${GQHSM_TESTXMLLOADER_OUT}/TestXMLLoader.dll"
+            "${PROJECT_ROOT}/qf4net/TestXMLLoader/Air.xml" "100"
+    WORKING_DIRECTORY "${GQHSM_TESTXMLLOADER_OUT}")
+set_tests_properties(gqhsm_corpus_air PROPERTIES
+    ENVIRONMENT "DOTNET_ROOT=${GQHSM_DOTNET_DIR}"
+    PASS_REGULAR_EXPRESSION "GQHSM-LOADED")
+
+add_test(NAME gqhsm_corpus_flint
+    COMMAND "${DOTNET_EXECUTABLE}" "${GQHSM_TESTXMLLOADER_OUT}/TestXMLLoader.dll"
+            "${PROJECT_ROOT}/qf4net/TestXMLLoader/Flint.xml" "100"
+    WORKING_DIRECTORY "${GQHSM_TESTXMLLOADER_OUT}")
+set_tests_properties(gqhsm_corpus_flint PROPERTIES
+    ENVIRONMENT "DOTNET_ROOT=${GQHSM_DOTNET_DIR}"
+    PASS_REGULAR_EXPRESSION "GQHSM-LOADED")
+
+add_test(NAME gqhsm_corpus_fuelmixture
+    COMMAND "${DOTNET_EXECUTABLE}" "${GQHSM_TESTXMLLOADER_OUT}/TestXMLLoader.dll"
+            "${PROJECT_ROOT}/qf4net/TestXMLLoader/FuelMixture.xml" "100"
+    WORKING_DIRECTORY "${GQHSM_TESTXMLLOADER_OUT}")
+set_tests_properties(gqhsm_corpus_fuelmixture PROPERTIES
+    ENVIRONMENT "DOTNET_ROOT=${GQHSM_DOTNET_DIR}"
+    PASS_REGULAR_EXPRESSION "GQHSM-LOADED")
+
+add_test(NAME gqhsm_corpus_valve
+    COMMAND "${DOTNET_EXECUTABLE}" "${GQHSM_TESTXMLLOADER_OUT}/TestXMLLoader.dll"
+            "${PROJECT_ROOT}/qf4net/TestXMLLoader/Valve.xml" "100"
+    WORKING_DIRECTORY "${GQHSM_TESTXMLLOADER_OUT}")
+set_tests_properties(gqhsm_corpus_valve PROPERTIES
+    ENVIRONMENT "DOTNET_ROOT=${GQHSM_DOTNET_DIR}"
+    PASS_REGULAR_EXPRESSION "GQHSM-LOADED")
+
+add_test(NAME gqhsm_corpus_zombieai
+    COMMAND "${DOTNET_EXECUTABLE}" "${GQHSM_TESTXMLLOADER_OUT}/TestXMLLoader.dll"
+            "${PROJECT_ROOT}/qf4net/TestXMLLoader/ZombieAI.xml" "100"
+    WORKING_DIRECTORY "${GQHSM_TESTXMLLOADER_OUT}")
+set_tests_properties(gqhsm_corpus_zombieai PROPERTIES
+    ENVIRONMENT "DOTNET_ROOT=${GQHSM_DOTNET_DIR}"
+    PASS_REGULAR_EXPRESSION "GQHSM-LOADED")
+
+add_test(NAME gqhsm_corpus_lighterframe
+    COMMAND "${DOTNET_EXECUTABLE}" "${GQHSM_TESTXMLLOADER_OUT}/TestXMLLoader.dll"
+            "${PROJECT_ROOT}/qf4net/TestXMLLoader/LighterFrame.xml" "100"
+    WORKING_DIRECTORY "${GQHSM_TESTXMLLOADER_OUT}")
+set_tests_properties(gqhsm_corpus_lighterframe PROPERTIES
+    ENVIRONMENT "DOTNET_ROOT=${GQHSM_DOTNET_DIR}"
+    PASS_REGULAR_EXPRESSION "GQHSM-CONTAINER")
+
+add_test(NAME gqhsm_samplelighter
+    COMMAND "${DOTNET_EXECUTABLE}"
+            "${PROJECT_ROOT}/qf4net/SampleLighter/bin/$<CONFIG>/net9.0/SampleLighter.dll"
+    WORKING_DIRECTORY "${PROJECT_ROOT}/qf4net/SampleLighter/bin/$<CONFIG>/net9.0")
+set_tests_properties(gqhsm_samplelighter PROPERTIES
+    ENVIRONMENT "DOTNET_ROOT=${GQHSM_DOTNET_DIR}"
+    PASS_REGULAR_EXPRESSION "GQHSM-LIGHTER phase=valve-released")
