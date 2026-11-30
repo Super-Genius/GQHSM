@@ -3,16 +3,19 @@
 GQHSM builds through CMake using the cmaketemplate `build/` submodule
 (initialize it with `git submodule update --init --recursive`) as the
 per-platform configure entry point. The root `cmake/` wiring then drives
-dotnet over the two solutions, in order:
+dotnet over the three solutions, in order:
 
 1. `qf4net/qf4Net.sln` — qf4Net, TestXMLLoader, SampleLighter (target `gqhsm_qf4net`)
 2. `StateProto/MurphyPA/Modelling/H2D/src/H2D.sln` — Interfaces, Implementation, QF4NetExtensions, GdiShim (target `gqhsm_h2d`)
+3. `StateProto/MurphyPA/Modelling/H2D/src/editor/H2D.Editor.sln` — SkiaAdapter, Editor, Editor.Uno, Editor.Tests (target `gqhsm_editor`)
 
 The order is defense-in-depth, not load-bearing: the H2D solution's
 `MurphyPA.H2D.QF4NetExtensions` project carries a cross-repo
 `ProjectReference` to `qf4net/qf4Net.csproj`, which can order the engine
-build inside the H2D build by itself — `gqhsm_h2d` still depends on
-`gqhsm_qf4net` so the two solutions can never interleave (D-13).
+build inside the H2D build by itself — each target still depends on its
+predecessor so the solutions can never interleave (D-13). The editor solution
+is the only one that restores NuGet packages (D-09); the first two are
+BCL-only.
 
 **Never run cmake from the repo root** — it is not a build entry (the root
 CMakeLists.txt fails loudly). Always configure through the scripts below.
@@ -68,31 +71,56 @@ winget install Microsoft.DotNet.SDK.9
 dotnet is missing, configure fails loudly with exactly:
 `winget install Microsoft.DotNet.SDK.9 (or the Visual Studio installer's .NET SDK 9 component) — see docs/BUILD.md`
 
+### Uno desktop runtime (editor, Phase 3)
+
+The editor solution (`H2D.Editor.sln`) adds one NuGet restore that the other
+two solutions do not need. The first build on a machine needs network access
+to nuget.org; later builds resolve from the local package cache. The root
+`nuget.config` clears every ambient source and allows only nuget.org, and
+`global.json` pins the MSBuild SDK (`Uno.Sdk` 6.7.49) and the adapter's
+`SkiaSharp` 3.119.2 — the whole transitive closure follows those pins (D-09).
+
+Native requirements per OS, beyond the .NET SDK 9:
+
+- **macOS** — none beyond the dotnet SDK. The Uno macOS native host
+  (`libUnoNativeMac`) ships inside the Uno package; the editor launches with
+  no Mono, GTK or XQuartz present (proved by the launch row's module audit).
+- **Linux** — `libX11.so.6`, fontconfig and freetype. `libGL` is needed only
+  if GL-on-X11 is enabled (default off). `ASSUMPTION (verify on the Linux lane)`
+  — these are the documented starting assumptions; Phase 6's Linux lane
+  confirms or corrects them from a real console log.
+- **Windows** — the VC++ 2015-2022 x64 redistributable, which the SkiaSharp
+  native DLLs require. `ASSUMPTION (verify on the Windows lane)` — same
+  contract: the Windows lane's console log is the evidence that confirms it.
+
 ## Configure and build
 
 macOS (the proven lane; Windows and Linux live in their runbooks below):
 
 ```bash
 scripts/configure.sh osx            # optional 2nd arg Release|Debug (default Release)
-cmake --build build/OSX/Release     # runs gqhsm_qf4net, then gqhsm_h2d
+cmake --build build/OSX/Release     # runs gqhsm_qf4net, gqhsm_h2d, then gqhsm_editor
 ctest --test-dir build/OSX/Release --output-on-failure --no-tests=error
 ```
 
 Product assemblies land at each project's SDK-style `bin/<Config>/net9.0/`
-output path (see "Where build outputs land" below). The two `dotnet build`
-invocations are incremental: after a reconfigure, make sure the build
-actually produces outputs newer than the CMake cache — the `gqhsm_artifacts`
-row below checks exactly that, so a no-op rebuild over pre-configure binaries
-fails the freshness gate by design.
+output path (the Uno app under `net9.0-desktop`; see "Where build outputs
+land" below). The `dotnet build` invocations are incremental: after a
+reconfigure, make sure the build actually produces outputs newer than the
+CMake cache — the `gqhsm_artifacts` row below checks exactly that, so a no-op
+rebuild over pre-configure binaries fails the freshness gate by design. The
+remedy is to delete the affected `bin`/`obj` output dirs (untracked) and
+rebuild, or simply rebuild for real; on a clean clone/CI lane the gate can
+never trip.
 
 ## Testing
 
-`ctest` with `--no-tests=error` runs eight rows in every configured tree:
+`ctest` with `--no-tests=error` runs seventeen rows in every configured tree:
 
-- `gqhsm_artifacts` — asserts all 7 product assemblies exist at their
-  `bin/<Config>/net9.0/` paths AND are newer than the tree's CMake cache:
-  stale pre-existing binaries can never fake a green build (the tracked
-  pre-2010 binaries on disk are exactly the spoof this gate rejects).
+- `gqhsm_artifacts` — asserts all 11 product assemblies (7 Phase-2 + the
+  editor's 4) exist at their `bin/<Config>/net9.0/` paths (the Uno app at
+  `net9.0-desktop/`) AND are newer than the tree's CMake cache: stale
+  pre-existing binaries can never fake a green build.
 - `gqhsm_corpus_{air,flint,fuelmixture,valve,zombieai}` — execute the built
   TestXMLLoader driver over the tracked corpus XMLs (bounded mode, 100
   polls), asserting the `GQHSM-LOADED` marker: a stale binary cannot print
@@ -106,6 +134,29 @@ fails the freshness gate by design.
   marker. Flame ignition is deliberately NOT asserted; the timer-vs-poll
   observation is carried to Phase 3.
 
+Editor rows (Phase 3; quick run: `ctest --test-dir <tree> -R gqhsm_editor --output-on-failure`):
+
+- `gqhsm_editor_load_{air,flint,fuelmixture,lighterframe}` — load one corpus
+  document each and assert `GQHSM-DOC-OK file=<leaf>`. The assert is
+  file-derived on purpose: `LighterFrame.sm1` ships an empty header name.
+- `gqhsm_editor_loadall` — sweeps the tracked sample corpus, asserts
+  `GQHSM-DOC-ALL PASS count=8`, plus the truncation guard.
+- `gqhsm_editor_interactions` — the 38 labelled gesture checks;
+  `GQHSM-INTERACTIONS PASS failures=0`.
+- `gqhsm_editor_seam` — `GQHSM-SEAM-COVERAGE 14/14`.
+- `gqhsm_editor_render` — renders offscreen and compares against the
+  committed golden for this OS; `GQHSM-RENDER-VERIFY PASS` (see below).
+- `gqhsm_editor_launch` — starts the real native host once, audits the loaded
+  modules and exits; `GQHSM-EDITOR-LAUNCH PASS`. It carries a 120s TIMEOUT so
+  a display-less hang becomes a bounded FAIL instead of stalling the suite.
+  On a headless Linux box wrap it: `xvfb-run -a ctest --test-dir <tree>
+  -R gqhsm_editor_launch --output-on-failure`. Its module audit shells out to
+  `lsof` on Unix lanes (macOS ships it; a Linux lane needs the `lsof` package
+  present — a missing `lsof` is a bounded FAIL, never a skip; Windows
+  enumerates modules in-process). On Windows, Debug direct launches may print
+  Uno DevServer connection noise; if observed, run the launch row from a
+  Release tree and record it — do not silence the output.
+
 Both configurations are expected green — run the full sequence per config:
 
 ```bash
@@ -113,16 +164,36 @@ scripts/configure.sh osx Debug   && cmake --build build/OSX/Debug   && ctest --t
 scripts/configure.sh osx Release && cmake --build build/OSX/Release && ctest --test-dir build/OSX/Release --output-on-failure --no-tests=error
 ```
 
+### Editor goldens
+
+The render row compares against `editor/goldens/editor-canvas-<os>.png`
+(`macos`, `windows`, `linux` — one committed baseline per OS, D-16). Only the
+macOS golden is committed today; on a fresh Windows or Linux machine the row
+is RED until that machine generates its golden once:
+
+```bash
+StateProto/MurphyPA/Modelling/H2D/src/editor/scripts/regenerate-goldens.sh
+```
+
+then commits the PNG. That is intentional: a missing golden is a loud failure,
+never a skipped row. An intentional render change regenerates the baseline
+with the same script — the comparison tolerance is never widened to make a
+diff pass. Because the artifact gate compares mtimes against the CMake cache,
+do a real rebuild after a reconfigure before running `gqhsm_artifacts` (an
+incremental no-op leaves the assemblies older than the cache and fails by
+design).
+
 ### Offline proof
 
 `scripts/run-corpus.sh [build-tree]` (default `build/OSX/Debug`) is the
-repeatable offline proof: it rebuilds the tree and runs the corpus/harness
-rows under a dead proxy (every proxy variable points at 127.0.0.1:9) with a
-fresh `NUGET_PACKAGES` scratch under `build/`, then asserts the scratch
-stayed empty (zero package files) and that no egress host patterns appear in
-the logs. The net9 tree references only BCL assemblies — zero packages are
-restored, ever, so the offline property holds by construction and this
-script re-proves it on demand.
+repeatable offline proof: it rebuilds ONLY the two BCL-only solutions
+(`--target gqhsm_qf4net gqhsm_h2d`) and runs the corpus/harness rows under a
+dead proxy (every proxy variable points at 127.0.0.1:9) with a fresh
+`NUGET_PACKAGES` scratch under `build/`, then asserts the scratch stayed empty
+(zero package files) and that no egress host patterns appear in the logs. The
+editor target is out of scope by target selection: its Uno/SkiaSharp restore
+is the single sanctioned network step (D-09) and would correctly fail under a
+dead proxy.
 
 ## Windows and Linux clean-build runbooks
 
@@ -162,16 +233,18 @@ the build fails on the old project defects.
    scripts\configure.cmd
    ```
 
-4. Build. Expect the two dotnet invocations in order — `qf4Net.sln` first,
-   then `H2D.sln` (target `gqhsm_qf4net`, then `gqhsm_h2d`):
+4. Build. Expect the three dotnet invocations in order — `qf4Net.sln` first,
+   then `H2D.sln`, then `H2D.Editor.sln` (targets `gqhsm_qf4net`,
+   `gqhsm_h2d`, `gqhsm_editor`). The editor build restores its pinned NuGet
+   packages from nuget.org on first run:
 
    ```bat
    cmake --build build\Windows\Release --config Release
    ```
 
-5. Test. Expect eight ctest rows — `gqhsm_artifacts` (7 assemblies present
-   and newer than the CMake cache), the six `gqhsm_corpus_*` rows, and
-   `gqhsm_samplelighter`:
+5. Test. Expect seventeen ctest rows — `gqhsm_artifacts` (11 assemblies
+   present and newer than the CMake cache), the six `gqhsm_corpus_*` rows,
+   `gqhsm_samplelighter`, and the nine `gqhsm_editor*` rows:
 
    ```bat
    ctest --test-dir build\Windows\Release -C Release --output-on-failure --no-tests=error
@@ -224,15 +297,17 @@ evidence (`evidence/windows-build.log` in the phase evidence directory).
    scripts/configure.sh linux
    ```
 
-4. Build. Expect the two dotnet invocations in order — `qf4Net.sln` first,
-   then `H2D.sln`:
+4. Build. Expect the three dotnet invocations in order — `qf4Net.sln` first,
+   then `H2D.sln`, then `H2D.Editor.sln`. The editor build restores its pinned
+   NuGet packages from nuget.org on first run:
 
    ```bash
    cmake --build build/Linux/Release
    ```
 
-5. Test. Expect eight ctest rows (`gqhsm_artifacts` + six corpus rows +
-   `gqhsm_samplelighter`):
+5. Test. Expect seventeen ctest rows (`gqhsm_artifacts` + six corpus rows +
+   `gqhsm_samplelighter` + nine `gqhsm_editor*` rows; the launch row may need
+   `xvfb-run -a` on a headless box — see "Testing"):
 
    ```bash
    ctest --test-dir build/Linux/Release --output-on-failure --no-tests=error
@@ -278,10 +353,15 @@ stub (a lone `.gitkeep`) — the template's own fetch extracts into the
 workspace `thirdparty/`, so a directory it created can never satisfy the
 guard. Never configure without the scripts' `-D` flags.
 
-The dotnet side is offline by the same construction: the converted projects
-reference only BCL assemblies, so restore resolves zero packages and never
-contacts a feed. `scripts/run-corpus.sh` re-proves this on demand (dead
-proxy + fresh empty `NUGET_PACKAGES`).
+The dotnet side is narrower than "zero packages everywhere", and the
+difference is deliberate: `qf4Net.sln` and `H2D.sln` reference only BCL
+assemblies, so their restore resolves zero packages and never contacts a feed
+(`scripts/run-corpus.sh` re-proves this on demand with a dead proxy and a
+fresh empty `NUGET_PACKAGES`). The editor solution (`H2D.Editor.sln`) is the
+one sanctioned network step (D-09): its pinned nuget.org restore for Uno.Sdk
+and SkiaSharp happens once per machine and every later build uses the local
+cache. GeniusVentures/thirdparty/cmake downloads remain zero on every lane,
+always.
 
 The dead-proxy proof contract below holds for every lane in that matrix,
 including Linux aarch64 hosts (Docker on Apple Silicon, Graviton): the
@@ -311,3 +391,7 @@ HTTPS_PROXY=http://127.0.0.1:9 HTTP_PROXY=http://127.0.0.1:9 cmake \
   - `StateProto/MurphyPA/Modelling/H2D/src/MurphyPA.H2D.Implementation/bin/<Cfg>/net9.0/MurphyPA.H2D.Implementation.dll`
   - `StateProto/MurphyPA/Modelling/H2D/src/MurphyPA.H2D.QF4NetExtensions/bin/<Cfg>/net9.0/MurphyPA.H2D.QF4NetExtensions.dll`
   - `StateProto/MurphyPA/Modelling/H2D/src/MurphyPA.H2D.GdiShim/bin/<Cfg>/net9.0/MurphyPA.H2D.GdiShim.dll`
+  - `StateProto/MurphyPA/Modelling/H2D/src/editor/MurphyPA.H2D.SkiaAdapter/bin/<Cfg>/net9.0/MurphyPA.H2D.SkiaAdapter.dll`
+  - `StateProto/MurphyPA/Modelling/H2D/src/editor/MurphyPA.H2D.Editor/bin/<Cfg>/net9.0/MurphyPA.H2D.Editor.dll`
+  - `StateProto/MurphyPA/Modelling/H2D/src/editor/MurphyPA.H2D.Editor.Tests/bin/<Cfg>/net9.0/MurphyPA.H2D.Editor.Tests.dll`
+  - `StateProto/MurphyPA/Modelling/H2D/src/editor/MurphyPA.H2D.Editor.Uno/bin/<Cfg>/net9.0-desktop/MurphyPA.H2D.Editor.Uno.dll`

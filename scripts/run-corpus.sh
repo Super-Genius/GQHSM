@@ -3,9 +3,15 @@
 #
 # Rebuilds the configured CMake tree and runs the corpus/harness ctest rows
 # with every network path dead (dead proxy) and a FRESH NuGet package cache.
-# The net9 tree is BCL-only, so a green run whose package scratch stayed
+# The rebuild is scoped to the two BCL-only solutions — qf4Net.sln and H2D.sln,
+# zero packages by construction — so a green run whose package scratch stayed
 # EMPTY and whose logs show no egress host patterns is the repeatable proof
-# that the build is offline by construction (zero packages restored).
+# that those builds are offline by construction (zero packages restored).
+#
+# The editor target (gqhsm_editor) is deliberately EXCLUDED: its Uno/SkiaSharp
+# restore is the single sanctioned network step (D-09) and would correctly fail
+# under the dead proxy. Target selection keeps the proof meaningful without
+# weakening any assert below.
 #
 # Usage: scripts/run-corpus.sh [configured-build-tree]   (default build/OSX/Debug)
 #
@@ -56,7 +62,7 @@ mkdir -p "$LOG_DIR" "$NUGET_PACKAGES"
 export NUGET_PACKAGES
 
 echo "== rebuild (offline, fresh package cache: ${NUGET_PACKAGES}) =="
-cmake --build "$BUILD_TREE" 2>&1 | tee "$LOG_DIR/build.log"
+cmake --build "$BUILD_TREE" --target gqhsm_qf4net gqhsm_h2d 2>&1 | tee "$LOG_DIR/build.log"
 BUILD_EXIT=${PIPESTATUS[0]}
 if [ "$BUILD_EXIT" -ne 0 ]; then
     echo "FAIL: cmake --build exited ${BUILD_EXIT}" >&2

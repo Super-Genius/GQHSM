@@ -20,9 +20,10 @@ if(NOT EXISTS "${CMAKE_CACHE_FILE}")
     message(FATAL_ERROR "CMake cache not found: ${CMAKE_CACHE_FILE}")
 endif()
 
-# The 7 expected product assemblies of the net9 tree (the engine + 2 consoles
-# in qf4net, the H2D trio + GdiShim in StateProto), each at its SDK-style
-# project's bin/<Config>/net9.0 output path.
+# The 11 expected product assemblies of the net9 tree (the engine + 2 consoles
+# in qf4net, the H2D trio + GdiShim in StateProto, and the editor's four —
+# BUILD-01's 8th project), each at its SDK-style project's bin/<Config>/net9.0
+# output path. The Uno app targets net9.0-desktop, not net9.0.
 set(GQHSM_EXPECTED_ARTIFACTS
     "qf4net/bin/${CONFIG}/net9.0/qf4Net.dll"
     "qf4net/SampleLighter/bin/${CONFIG}/net9.0/SampleLighter.dll"
@@ -31,6 +32,10 @@ set(GQHSM_EXPECTED_ARTIFACTS
     "StateProto/MurphyPA/Modelling/H2D/src/MurphyPA.H2D.Implementation/bin/${CONFIG}/net9.0/MurphyPA.H2D.Implementation.dll"
     "StateProto/MurphyPA/Modelling/H2D/src/MurphyPA.H2D.QF4NetExtensions/bin/${CONFIG}/net9.0/MurphyPA.H2D.QF4NetExtensions.dll"
     "StateProto/MurphyPA/Modelling/H2D/src/MurphyPA.H2D.GdiShim/bin/${CONFIG}/net9.0/MurphyPA.H2D.GdiShim.dll"
+    "StateProto/MurphyPA/Modelling/H2D/src/editor/MurphyPA.H2D.SkiaAdapter/bin/${CONFIG}/net9.0/MurphyPA.H2D.SkiaAdapter.dll"
+    "StateProto/MurphyPA/Modelling/H2D/src/editor/MurphyPA.H2D.Editor/bin/${CONFIG}/net9.0/MurphyPA.H2D.Editor.dll"
+    "StateProto/MurphyPA/Modelling/H2D/src/editor/MurphyPA.H2D.Editor.Tests/bin/${CONFIG}/net9.0/MurphyPA.H2D.Editor.Tests.dll"
+    "StateProto/MurphyPA/Modelling/H2D/src/editor/MurphyPA.H2D.Editor.Uno/bin/${CONFIG}/net9.0-desktop/MurphyPA.H2D.Editor.Uno.dll"
 )
 
 file(TIMESTAMP "${CMAKE_CACHE_FILE}" GQHSM_CACHE_MTIME "%Y-%m-%dT%H:%M:%S" UTC)
@@ -41,7 +46,7 @@ foreach(_artifact IN LISTS GQHSM_EXPECTED_ARTIFACTS)
         message(FATAL_ERROR
             "expected assembly missing: ${_path}\n"
             "BUILD-01 requires all product assemblies; run the build first: "
-            "cmake --build <build-dir> (targets gqhsm_qf4net, gqhsm_h2d)")
+            "cmake --build <build-dir> (targets gqhsm_qf4net, gqhsm_h2d, gqhsm_editor)")
     endif()
     file(TIMESTAMP "${_path}" _artifact_mtime "%Y-%m-%dT%H:%M:%S" UTC)
     if(_artifact_mtime STRLESS GQHSM_CACHE_MTIME)

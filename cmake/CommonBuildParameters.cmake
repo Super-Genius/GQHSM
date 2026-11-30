@@ -48,7 +48,7 @@ if(NOT DEFINED ZKLLVM_BUILD_DIR
 endif()
 
 include("${PROJECT_ROOT}/cmake/DotnetToolchain.cmake")   # D-03: dotnet discovery + per-OS install FATAL_ERRORs
-include("${PROJECT_ROOT}/cmake/DotnetTargets.cmake")     # D-02/D-13: two ordered dotnet solution targets
+include("${PROJECT_ROOT}/cmake/DotnetTargets.cmake")     # D-02/D-13: three ordered dotnet solution targets
 
 # ctest must exist even though GQHSM has no native test framework in Phase 1:
 # Phase-4 CI runs `ctest --no-tests=error`, and the gqhsm_artifacts row below
@@ -148,3 +148,92 @@ add_test(NAME gqhsm_samplelighter
 set_tests_properties(gqhsm_samplelighter PROPERTIES
     ENVIRONMENT "DOTNET_ROOT=${GQHSM_DOTNET_DIR}"
     PASS_REGULAR_EXPRESSION "GQHSM-LIGHTER phase=valve-released")
+
+# Phase-3 editor rows (D-14/D-15a/D-16/D-17): the built console/editor drivers
+# are EXECUTED, so a stale binary cannot fake a green row — it would not print
+# the content-derived markers. The four load rows assert `file=<leaf>` and never
+# `name=`: LighterFrame.sm1 ships an EMPTY StateMachine header Name, so its
+# marker reads `GQHSM-DOC-OK file=LighterFrame name= glyphs=<n>`. The golden
+# path is selected per OS and always editor-tree-anchored (ctest runs from the
+# build tree, where a bare `goldens/...` relative path would not resolve); a
+# missing golden FAILs loudly by design (BUILD.md: generate it first).
+# Registered unconditionally for the same reason as the Phase-2 rows above:
+# these are build-output gates, not native tests, so BUILD_TESTING must not be
+# able to strip them (the --no-tests=error protocol). DOTNET_ROOT is injected
+# on every row for the same reason as above.
+set(GQHSM_EDITOR_OUT "${PROJECT_ROOT}/StateProto/MurphyPA/Modelling/H2D/src/editor")
+set(GQHSM_EDITOR_TESTS_DLL "${GQHSM_EDITOR_OUT}/MurphyPA.H2D.Editor.Tests/bin/$<CONFIG>/net9.0/MurphyPA.H2D.Editor.Tests.dll")
+set(GQHSM_EDITOR_APP_DLL "${GQHSM_EDITOR_OUT}/MurphyPA.H2D.Editor.Uno/bin/$<CONFIG>/net9.0-desktop/MurphyPA.H2D.Editor.Uno.dll")
+
+if(APPLE)
+    set(GQHSM_EDITOR_GOLDEN "${GQHSM_EDITOR_OUT}/goldens/editor-canvas-macos.png")
+elseif(WIN32)
+    set(GQHSM_EDITOR_GOLDEN "${GQHSM_EDITOR_OUT}/goldens/editor-canvas-windows.png")
+else()
+    set(GQHSM_EDITOR_GOLDEN "${GQHSM_EDITOR_OUT}/goldens/editor-canvas-linux.png")
+endif()
+
+add_test(NAME gqhsm_editor_load_air
+    COMMAND "${DOTNET_EXECUTABLE}" "${GQHSM_EDITOR_TESTS_DLL}"
+            --load "${PROJECT_ROOT}/qf4net/SampleLighter/sm/Air.sm1")
+set_tests_properties(gqhsm_editor_load_air PROPERTIES
+    ENVIRONMENT "DOTNET_ROOT=${GQHSM_DOTNET_DIR}"
+    PASS_REGULAR_EXPRESSION "GQHSM-DOC-OK file=Air")
+
+add_test(NAME gqhsm_editor_load_flint
+    COMMAND "${DOTNET_EXECUTABLE}" "${GQHSM_EDITOR_TESTS_DLL}"
+            --load "${PROJECT_ROOT}/qf4net/SampleLighter/sm/Flint.sm1")
+set_tests_properties(gqhsm_editor_load_flint PROPERTIES
+    ENVIRONMENT "DOTNET_ROOT=${GQHSM_DOTNET_DIR}"
+    PASS_REGULAR_EXPRESSION "GQHSM-DOC-OK file=Flint")
+
+add_test(NAME gqhsm_editor_load_fuelmixture
+    COMMAND "${DOTNET_EXECUTABLE}" "${GQHSM_EDITOR_TESTS_DLL}"
+            --load "${PROJECT_ROOT}/qf4net/SampleLighter/sm/FuelMixture.sm1")
+set_tests_properties(gqhsm_editor_load_fuelmixture PROPERTIES
+    ENVIRONMENT "DOTNET_ROOT=${GQHSM_DOTNET_DIR}"
+    PASS_REGULAR_EXPRESSION "GQHSM-DOC-OK file=FuelMixture")
+
+add_test(NAME gqhsm_editor_load_lighterframe
+    COMMAND "${DOTNET_EXECUTABLE}" "${GQHSM_EDITOR_TESTS_DLL}"
+            --load "${PROJECT_ROOT}/qf4net/SampleLighter/sm/LighterFrame.sm1")
+set_tests_properties(gqhsm_editor_load_lighterframe PROPERTIES
+    ENVIRONMENT "DOTNET_ROOT=${GQHSM_DOTNET_DIR}"
+    PASS_REGULAR_EXPRESSION "GQHSM-DOC-OK file=LighterFrame")
+
+add_test(NAME gqhsm_editor_loadall
+    COMMAND "${DOTNET_EXECUTABLE}" "${GQHSM_EDITOR_TESTS_DLL}"
+            --load-all "${PROJECT_ROOT}/StateProto/MurphyPA/Modelling/H2D/doc/Hsm/Samples")
+set_tests_properties(gqhsm_editor_loadall PROPERTIES
+    ENVIRONMENT "DOTNET_ROOT=${GQHSM_DOTNET_DIR}"
+    PASS_REGULAR_EXPRESSION "GQHSM-DOC-ALL PASS count=8")
+
+add_test(NAME gqhsm_editor_interactions
+    COMMAND "${DOTNET_EXECUTABLE}" "${GQHSM_EDITOR_TESTS_DLL}" --interactions)
+set_tests_properties(gqhsm_editor_interactions PROPERTIES
+    ENVIRONMENT "DOTNET_ROOT=${GQHSM_DOTNET_DIR}"
+    PASS_REGULAR_EXPRESSION "GQHSM-INTERACTIONS PASS")
+
+add_test(NAME gqhsm_editor_seam
+    COMMAND "${DOTNET_EXECUTABLE}" "${GQHSM_EDITOR_TESTS_DLL}" --seam)
+set_tests_properties(gqhsm_editor_seam PROPERTIES
+    ENVIRONMENT "DOTNET_ROOT=${GQHSM_DOTNET_DIR}"
+    PASS_REGULAR_EXPRESSION "GQHSM-SEAM-COVERAGE 14/14")
+
+add_test(NAME gqhsm_editor_render
+    COMMAND "${DOTNET_EXECUTABLE}" "${GQHSM_EDITOR_APP_DLL}"
+            --render "${CMAKE_BINARY_DIR}/editor-canvas-actual.png"
+            --compare "${GQHSM_EDITOR_GOLDEN}")
+set_tests_properties(gqhsm_editor_render PROPERTIES
+    ENVIRONMENT "DOTNET_ROOT=${GQHSM_DOTNET_DIR}"
+    PASS_REGULAR_EXPRESSION "GQHSM-RENDER-VERIFY PASS")
+
+# The launch row starts the real native windowed host; on a display-less host
+# that launch can hang. TIMEOUT 120 makes it a bounded FAIL — ctest kills it at
+# two minutes instead of stalling the whole suite (gates, not promises).
+add_test(NAME gqhsm_editor_launch
+    COMMAND "${DOTNET_EXECUTABLE}" "${GQHSM_EDITOR_APP_DLL}" --launch-verify)
+set_tests_properties(gqhsm_editor_launch PROPERTIES
+    ENVIRONMENT "DOTNET_ROOT=${GQHSM_DOTNET_DIR}"
+    PASS_REGULAR_EXPRESSION "GQHSM-EDITOR-LAUNCH PASS"
+    TIMEOUT 120)
