@@ -141,7 +141,7 @@ Editor rows (Phase 3; quick run: `ctest --test-dir <tree> -R gqhsm_editor --outp
   file-derived on purpose: `LighterFrame.sm1` ships an empty header name.
 - `gqhsm_editor_loadall` — sweeps the tracked sample corpus, asserts
   `GQHSM-DOC-ALL PASS count=8`, plus the truncation guard.
-- `gqhsm_editor_interactions` — the 38 labelled gesture checks;
+- `gqhsm_editor_interactions` — the 41 labelled gesture checks;
   `GQHSM-INTERACTIONS PASS failures=0`.
 - `gqhsm_editor_seam` — `GQHSM-SEAM-COVERAGE 14/14`.
 - `gqhsm_editor_render` — renders offscreen and compares against the
