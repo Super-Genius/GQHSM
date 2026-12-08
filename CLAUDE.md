@@ -1,23 +1,23 @@
+@AGENTS.md
+
 <!-- GSD:project-start source:PROJECT.md -->
+
 ## Project
 
-**Genius AI Boss** (genius-ai-boss)
+**GQHSM**
 
-A general-purpose AI Business Operating System: a pluggable native C++17 backend and pluggable Flutter frontend. The backend loads domain plugins (identity, restaurant, HRM, booking, commerce, inventory, …) as shared libraries, each generated from its OpenAPI spec in `api-specs/`. The frontend mirrors this with pluggable Flutter modules — a host app shell loads domain modules dynamically. Apps: `admin` (business operations) and `storefront` (customer-facing), plus `touch-pos-system` (POS front end) — each web + mobile from one Flutter codebase. Multi-location/multi-store is handled via API headers (`X-Tenant-Id`, `X-Organization-Id`, `X-Location-Id`), not separate apps.
+GQHSM is a C# application for visual editing of Quantum Hierarchical State Machines — a WinForms editor (StateProto/MurphyPA incl. the H2D hierarchical 2-D drawing editor) on top of an XML-driven hierarchical state machine runtime (qf4net, the C# port of Miro Samek's Quantum Framework, plus the GQHSM glue layer). Originally a ~2005–2010 Google Code project, revived here to build and run again on modern machines with JSON import/export added alongside the existing XML persistence.
 
-**Payments:** [GeniusPaymentProcessor](https://github.com/GeniusVentures/GeniusPaymentProcessor) is pinned as a submodule at `backend/payment/GeniusPaymentProcessor`; Helcim comes first as an in-process native C++17 `GeniusPayment` library deriving from its shared provider interface. Merchant-owned Cloudflare (DNS, Worker webhook ingress, Tunnel to the on-prem C++ API) is the intended edge deployment — see `docs/PAYMENTS_CLOUDFLARE_DESIGN.md`. This is planned integration work, not a claim it has shipped.
-
-**Core Value:** A modular, extensible business operating system where backend plugins and frontend modules are independently pluggable — any business vertical installs the modules it needs.
+**Core Value:** Existing GQHSM XML state machines still load and run unchanged, and any state machine can round-trip losslessly between XML and JSON.
 
 ### Constraints
 
-- **Language**: C++17 (native backend), Dart/Flutter (frontend apps). No C++20 features.
-- **Contracts**: each domain's API is defined by its OpenAPI spec in `api-specs/*_openapi.json`; shared schemas live once in `api-specs/common/components.json` (drift is enforced by the `check_shared_schemas` ctest). Generated code is never hand-edited — change the spec and regenerate.
-- **Architecture**: plugin-based backend (FNV-1a hash handler dispatch, PluginManager priority lifecycle, `IServiceLocator` service registry). Product domain implementations live in `backend/src/<domain>/` — the `backend/scaffold` submodule stays generic.
-- **Dependencies**: prebuilt dependencies come from GeniusVentures/thirdparty releases, downloaded automatically at configure time. Never use system-installed libraries.
-- **Platform**: cross-platform via the `build` submodule (cmaketemplate) — OSX, Linux, Windows, Android, iOS. Platform abstraction via `os/{platform}/Platform.hpp`, never `#ifdef` guards.
-- **Testing**: Google Test; no `std::this_thread::sleep_for` in tests — use wait-condition templates.
-- **Code generation**: OpenAPI Generator (`@openapitools/openapi-generator-cli`, `cpp-pistache-server` generator) plus Python/Jinja2 fixups; CMake creates the codegen venv automatically at configure time.
+- **Runtime**: .NET Framework / Mono only — no modern .NET this milestone; editor must run on macOS/Linux via Mono's WinForms
+- **Platforms**: macOS, Linux, Windows
+- **Compatibility**: existing `.xml` state machine format is the source of truth and must keep loading unchanged
+- **Build**: CMake via cmaketemplate submodule under `build/` (pattern per genius-ai-boss); cmaketemplate owns all cross-platform build mechanics — requirements stay tool-agnostic. Root `cmake/` must prevent zkLLVM, thirdparty, and all other GeniusVentures downloads at configure time — none are needed, none may ever be fetched
+- **Repo layout**: code changes may land inside the `qf4net/` and `StateProto/` sub-repos; commits must route to the owning repo
+
 <!-- GSD:project-end -->
 
 ## Build Rules (non-negotiable)
@@ -296,53 +296,50 @@ If a required check cannot be run, state exactly which check was not run and why
 | Magic numbers | Unmaintainable. | `constexpr` named constants in `kCamelCase`. |
 
 <!-- GSD:conventions-start source:CONVENTIONS.md -->
+
 ## Conventions
 
-- **PRs target `develop`**, never `main`. Docs-only changes may push straight to `develop`; PRs remain for code.
-- **Submodules first, then the gitlink**: `build`, `backend/scaffold`, and `backend/payment/GeniusPaymentProcessor` are submodules — commit inside the submodule, push, then bump and commit the parent's reference. Every shell starts fresh at the repo root: always `git -C <path>` or `cd <path> && ...` in a single command.
-- **PR summaries are plain English** — lead with the human consequence; no tracking codes, arrow chains, or internal jargon.
-- **Planning artifacts live in `.planning/`** at the repo that owns the workstream — never write submodule workstream planning to the root `.planning/` (see `.planning/SUBREPOS.md`).
+Conventions not yet established. Will populate as patterns emerge during development.
 <!-- GSD:conventions-end -->
 
 <!-- GSD:architecture-start source:ARCHITECTURE.md -->
+
 ## Architecture
 
-- `api-specs/` — OpenAPI specs, one per domain; `common/components.json` is the single home of shared schemas (drift-gated by `check_shared_schemas`).
-- `backend/scaffold/` — submodule: the generic generator + server framework (identity/auth); product domains do NOT go here.
-- `backend/src/<domain>/` — product domain implementations (`<domain>_plugin_impl.cpp`, `<domain>_pos_handlers.cpp`), built as plugin dylibs via `backend/cmake/ParentDomainPlugin.cmake`.
-- `backend/generated/` — gitignored generated twins (per-domain + shared common models).
-- `backend/payment/GeniusPaymentProcessor/` — payment processor submodule; providers (Helcim first) nest under its `providers/`.
-- `frontend/apps/{admin,storefront,touch-pos-system}` — Flutter apps; `frontend/scaffold/` — frontend scaffold + the codegen venv.
-- `build/` — cmaketemplate submodule; per-platform entry points at `build/<Platform>/CMakeLists.txt`.
+Architecture not yet mapped. Follow existing patterns found in the codebase.
 <!-- GSD:architecture-end -->
 
 <!-- GSD:skills-start source:skills/ -->
+
 ## Project Skills
 
-No project skills found. Add skills to any of: `.claude/skills/`, `.agents/skills/`, `.cursor/skills/`, `.github/skills/`, or `.codex/skills/` with a `SKILL.md` index file.
+| Skill | Description | Path |
+|-------|-------------|------|
+| spike-findings-gqhsm | Implementation blueprint from spike experiments. Requirements, proven patterns, and verified knowledge for building GQHSM (Uno + SkiaSharp pivot). Auto-loaded during implementation work. | `.claude/skills/spike-findings-gqhsm/SKILL.md` |
 <!-- GSD:skills-end -->
 
 <!-- GSD:workflow-start source:GSD defaults -->
+
 ## GSD Workflow Enforcement
 
 Before using Edit, Write, or other file-changing tools, start work through a GSD command so planning artifacts and execution context stay in sync.
 
 Use these entry points:
-- `/gsd-quick` for small fixes, doc updates, and ad-hoc tasks
-- `/gsd-debug` for investigation and bug fixing
-- `/gsd-execute-phase` for planned phase work
+
+- `/gsd:quick` for small fixes, doc updates, and ad-hoc tasks
+- `/gsd:debug` for investigation and bug fixing
+- `/gsd:execute-phase` for planned phase work
 
 Do not make direct repo edits outside a GSD workflow unless the user explicitly asks to bypass it.
 <!-- GSD:workflow-end -->
 
-
 <!-- GSD:profile-start -->
+
 ## Developer Profile
 
 > Profile not yet configured. Run `/gsd-profile-user` to generate your developer profile.
 > This section is managed by `generate-claude-profile` -- do not edit manually.
 <!-- GSD:profile-end -->
-
 
 ## Build-System Pre-PR Checklist
 
@@ -460,3 +457,304 @@ Treat runner time as a limited resource:
 For a proven infrastructure failure, a single targeted retry may be justified. Otherwise, diagnose locally, correct the source, verify the exact build ref, and only then trigger the smallest necessary CI workload.
 
 When uncertain, stop and report the findings instead of consuming runner resources.
+
+<!-- GSD:stack-start source:research/STACK.md -->
+
+## Technology Stack
+
+## Recommended Stack (at a glance)
+
+| Layer | Choice | Version | Confidence | Why |
+|-------|--------|---------|------------|-----|
+| Compile target | .NET Framework **4.8** (bump all in-scope projects from v3.5/v4.0) | 4.8 | HIGH | One TFM; Mono ships a 4.8 reference-assembly profile; VS 2022/2026 and the Windows CI runner cannot target 4.0–4.5.1 and have no 3.5 targeting pack |
+| Windows build engine | MSBuild from VS Build Tools (or VS) | MSBuild 17.14 (VS 2022) / 18.x (VS 2026) | HIGH | Native net48 compiler, 4.8 targeting pack, no Mono needed to *build* on Windows |
+| macOS/Linux build engine | **Mono 6.12 official packages + msbuild 16.10.1** | Mono 6.12.0.206 (macOS MDK), 6.12.0.200 + msbuild 16.10.1 (Linux apt) | HIGH | 6.14 has no official binaries and Homebrew/distro Mono builds ship **no msbuild**; 6.12 is the last packaged msbuild and supports net48 |
+| macOS runtime (users) | Framework Mono via Homebrew + libgdiplus + XQuartz | Mono 6.14.1, libgdiplus 6.2, XQuartz 2.8.6 | HIGH | 6.14.0 was the first release with a native macOS arm64 slice; Apple Silicon must not rely on the x86_64 6.12 MDK |
+| Linux runtime (users) | Mono 6.12 (official repo) or 6.14.1 (Ubuntu 26.04+/Fedora 44+) + libgdiplus + X11 libs | as above | HIGH | Distro Mono on Ubuntu 24.04 is 6.8 and has no msbuild, but runs net48 apps fine |
+| JSON | **Newtonsoft.Json** (vendored `net45` DLL) | 13.0.4 | HIGH | Only practical net48 library with built-in XML⇄JSON node conversion; net35/net40/net45 support; MIT |
+| JSON conversion | `XmlNodeConverter` (`SerializeXmlNode` / `DeserializeXmlNode`) over `XmlDocument` | — | MEDIUM-HIGH | Mirrors the XML DOM 1:1 with minimal new code; must be gated by semantic round-trip tests |
+| Build wrapper | CMake + Ninja through `build/` (cmaketemplate); all C# wiring in root `cmake/` | CMake 4.5.x, Ninja 1.13.2 | MEDIUM | House pattern; no native targets, only custom commands driving msbuild |
+| Packaging | CPack `TGZ` (Unix) / `ZIP` (Windows) | CMake/CPack 4.5.x | MEDIUM | Cross-platform, preserves Unix exec bits, avoids MSYS `tar` drive-letter issues |
+| CI | GitHub Actions matrix + tag-driven release job | checkout v7, upload-artifact v7, download-artifact v8 | HIGH | Mirrors the genius-ai-boss workflow shape |
+
+## 1. Target Framework: bump everything in scope to `v4.8`
+
+### Decision
+
+- `qf4net/qf4Net.csproj` — currently `v3.5`
+- `qf4net/SampleLighter/SampleLighter.csproj` — currently `v3.5`
+- `qf4net/TestXMLLoader/TestXMLLoader.csproj` — currently `v3.5`
+- All six projects in `StateProto/MurphyPA/Modelling/H2D/src/H2D.sln` — currently `v4.0`
+
+### Why (evidence, not preference)
+
+- **Windows CI cannot build the current targets.** The `windows-2022` runner image has .NET Framework 4.5.2, 4.6/4.6.2, 4.7/4.7.1/4.7.2, 4.8, 4.8.1 targeting packs — **no 3.5 pack**. VS 2022+ also no longer supports targeting .NET Framework 4.0–4.5.1, so even the current `v4.0` projects need a bump. HIGH confidence (runner image README + Microsoft Q&A).
+- **Mono's supported API level is the 4.x profile.** Mono officially implements "everything in .NET 4.7" except WPF/WWF, and ships **.NET Framework 4.8 reference assemblies** (verified in the 6.12 macOS package: `lib/mono/4.8-api/` with 242 assemblies including `System.Design.dll`, `System.Configuration.dll`, `System.Windows.Forms.dll`, `System.Drawing.dll`). HIGH confidence (package BOM + Mono compatibility page).
+- **Mixed TFMs in one dependency chain.** StateProto (v4.0) references qf4Net.dll (v3.5) by file path; the H2D projects also compile against `System.Windows.Forms` and `System.Design` from different profile generations. One TFM removes a class of reference/identity problems.
+- **API surface used is old and basic.** No `Span`, no async/TLS 4.8-only APIs; compiling against `4.8-api` while running on Mono is low-risk. HIGH confidence.
+
+### Migration steps (small, surgical)
+
+### What not to change
+
+- Do not add `Directory.Build.props` to centralize the TFM: these are ToolsVersion 4.0 projects and do not all import `Microsoft.Common.props`. Per-project edits are more predictable.
+- Do not retarget to `v4.7.2` "for Mono". 4.8 is the last framework, is in-box on Windows 10 1903+/11, and Mono's reference profile is 4.8. There is no Mono benefit to 4.7.2.
+
+## 2. Build Toolchains by OS
+
+| OS | Build engine | Version | Install route | Confidence |
+|----|--------------|---------|---------------|------------|
+| Windows | MSBuild (VS Build Tools) | 17.14 (VS 2022) or 18.x (VS 2026) + .NET Framework 4.8 targeting pack | VS Installer / `vs_buildtools.exe` | HIGH |
+| macOS | Mono 6.12 MDK `msbuild` (x86_64) | Mono 6.12.0.206, msbuild 16.10.1 | Official 370 MB `.pkg`; Rosetta 2 on Apple Silicon | HIGH |
+| Linux | Mono 6.12 + `msbuild` package | Mono 6.12.0.200, msbuild 16.10.1 | Official Mono apt repo (`stable-focal`) | HIGH |
+
+### 2.1 Windows — MSBuild, not Mono
+
+- Build with the in-box framework toolchain. This is the cleanest lane: no Mono, no X11, no Rosetta.
+- Discover MSBuild with `vswhere` rather than assuming it is on `PATH`:
+- The hosted `windows-2022` image already has VS 2022 Enterprise 17.14, `Microsoft.Component.MSBuild`, and the 4.8 targeting pack. The `windows-2025` image carries newer VS tooling. HIGH confidence.
+- If a native compiler is needed only because cmaketemplate's platform CMakeLists declares `project(... LANGUAGES C CXX)`, either use the Visual Studio generator (CMake discovers MSVC itself) or add `ilammy/msvc-dev-cmd` before a Ninja configure. Do **not** patch the shared `build/` submodule.
+
+### 2.2 macOS — the split-toolchain problem
+
+- Building on an Apple Silicon dev machine or arm64 CI runner therefore requires Rosetta 2.
+- If Rosetta disappears (macOS 28), the escape hatches are: (a) build `mono/msbuild` from source with the .NET SDK (archived repo, high maintenance, not recommended), or (b) copy the managed msbuild tree from the 6.12 package and run it under 6.14 `mono` (plausible because MSBuild is IL, but unverified/unsupported). Flag for a future milestone, not for this one.
+
+### 2.3 Linux — distro Mono is not enough
+
+- Ubuntu 24.04's `mono-complete`/`mono-devel` is **6.8.0.105** and depends on `mono-xbuild`, **not** `msbuild`; there is no `msbuild` package in noble. HIGH confidence (packages.ubuntu.com dependency and file lists).
+- The official Mono apt repo provides both:
+- Ubuntu 26.04 ships Mono **6.14.1** in universe, and Fedora 44+/EPEL 10 ship 6.14.1 — but the Debian/Ubuntu packaging split still omits msbuild (Debian bug #1033828). Treat distro 6.14 as a **runtime**, not a build toolchain, until verified per release.
+- Use `stable-focal` repository metadata on noble (the upstream repo has no `stable-noble`); this is the commonly used workaround and is reported working. MEDIUM confidence.
+- Do not build with `mcs` directly. The solutions contain 23 `.resx` files, all with binary resources (icons/bitmaps), and per-project resource/manifest semantics; reimplementing csproj semantics in CMake is a maintenance trap.
+
+## 3. Runtime Requirements (what users install)
+
+### Windows
+
+### macOS (including Apple Silicon)
+
+### Linux
+
+# runtime
+
+- `libgdiplus` is mandatory. Without it: `TypeInitializationException: System.Drawing.GDIPlus ... DllNotFoundException: libgdiplus`.
+- X11 client libraries are needed for the WinForms GUI; a headless runner has no `DISPLAY`, so GUI launch is not a CI test.
+- Font substitution: the editor hardcodes `Microsoft Sans Serif`. Mono falls back to installed fonts, so metrics/layout will differ from Windows. Install `fonts-liberation` and do visual QA manually; shipping Microsoft fonts is a licensing problem.
+
+## 4. JSON Stack
+
+### Library: Newtonsoft.Json 13.0.4 (vendored, not NuGet-restored)
+
+| Criterion | Newtonsoft.Json | System.Text.Json |
+|-----------|-----------------|------------------|
+| net48 support | `net45` assembly | `net462` assembly |
+| Project's TFM | 4.8 | 4.8 |
+| XML⇄JSON conversion | Built-in `XmlNodeConverter` | None |
+| Dependency footprint on net462+ | None | 8 packages (`System.Memory`, `System.ValueTuple`, …) |
+| Mono track record | Long-standing, used by Mono-era apps | Less exercised on Mono |
+| License | MIT | MIT |
+
+### Integration with the house rules
+
+- Put `Newtonsoft.Json.dll` + `LICENSE.md` under the **qf4net** repo (e.g. `qf4net/thirdparty/Newtonsoft.Json/13.0.4/lib/net45/`). The JSON code lives in the qf4Net library (`GQHSM/` folder next to `GHQSMXMLReader.cs`), so the dependency belongs to that repo, not the root repo or StateProto.
+- Reference it by `HintPath` with `<Private>true</Private>` (the default), so `Newtonsoft.Json.dll` is copied to every output directory and into the release package.
+- Do not add a `packages.config`/NuGet restore step. It adds `nuget.exe`/`msbuild -restore` requirements across two vendor toolchains and network access to CI for a single 700 KB DLL.
+- Mono/libgdiplus/XQuartz are the **platform runtime**, not linked libraries; installing them system-wide does not violate the thirdparty rule (vendoring a Mono runtime is impractical and not the rule's intent).
+- If a future feature needs a second NuGet dependency, revisit the vendoring choice then (YAGNI).
+
+### Conversion approach
+
+| XmlNodeConverter behavior | Effect |
+|---------------------------|--------|
+| Attributes become `@name` properties | Fine; `DeserializeXmlNode` restores them |
+| Text mixed with attributes/elements becomes `#text` | Fine |
+| Repeated sibling elements become JSON arrays; single elements do not | Round-trips, but hand-authored JSON must use `json:Array="true"` to force one-element arrays |
+| Comments, processing instructions, DOCTYPE | Dropped |
+| CDATA becomes escaped text | Semantically equal, not byte-equal |
+| Whitespace/indentation | Lost unless preserved by the reader; semantic comparison only |
+| Empty elements / null | Can collapse `<x/>` and `<x></x>`; verify against the GQHSM schema |
+
+## 5. CMake Wrapping (cmaketemplate pattern)
+
+### Layout
+
+### Tool discovery (`cmake/DotnetToolchain.cmake`)
+
+### Targets (`cmake/DotnetTargets.cmake`)
+
+# $<CONFIG> is "Debug"/"Release"; both solutions use "Any CPU".
+
+- **Do not rely on CMake dependency scanning of C# sources.** MSBuild is already incremental; make the CMake custom targets always-run and let MSBuild decide. This is simpler and correct; `file(GLOB CONFIGURE_DEPENDS)` is the alternative but adds churn.
+- **Build order is mandatory.** The H2D projects resolve qf4Net.dll from `qf4net/bin/<Config>/qf4Net.dll` via `HintPath`, so `qf4Net.sln` must complete first.
+- `StateProto` outputs to `StateProto/bin/<Config>` and all H2D libraries output to the same shared directory. `SampleLighter`/`TestXMLLoader` output under `qf4net/<Project>/bin/<Config>` with their own copy of `qf4Net.dll`.
+- Windows generator choice: use the Visual Studio generator (the template README's Windows flow) to let CMake find MSVC and MSBuild without `vcvars`; use Ninja on Unix. If you want Ninja on Windows, add `ilammy/msvc-dev-cmd` first. Either way, invoke msbuild explicitly as above so behavior is identical across generators.
+- The template declares `project(... LANGUAGES C CXX)`. GQHSM has no native sources, but every target runner has a C/C++ toolchain. Accept that (it keeps the submodule untouched) rather than patching the shared template. If the native compiler requirement becomes a friction point, raise it as a template change, not a GQHSM-only fork.
+
+### Tests (ctest)
+
+- `TestXMLLoader` is **not** a ctest candidate: its `Run()` is `while (true)` (interactive simulation). Do not wire it into ctest with a timeout as a fake pass.
+- Add one small net48 console harness (no external test framework) that, for each sample XML, does XML→JSON→XML→model and compares canonical dumps; exit code 0/1. Run it through ctest:
+- If the test corpus grows, NUnit 3.14 + `nunit3-console` is the mature Mono-compatible runner; it adds a second vendored dependency, so defer until justified.
+- No `Thread.Sleep` in tests; use deterministic model comparisons. GUI launch is a manual/self-hosted smoke test, not a hosted-CI test.
+
+### Packaging (`cmake/Package.cmake`)
+
+- Stage into `${CMAKE_BINARY_DIR}/gqhsm` with `cmake -E make_directory` + `copy_if_different`/`copy_directory`.
+- `install(DIRECTORY "${GQHSM_STAGE}/" DESTINATION ".")`, then CPack:
+- Unix uses `TGZ` so executable bits on launcher scripts survive; Windows uses `ZIP`. This avoids the genius-ai-boss `ditto`/`tar --force-local` special cases (those exist for `.app` symlinks and MSYS drive letters; a plain directory needs neither).
+- Launcher scripts (`run-stateproto.sh`, `run-samplelighter.sh`, `run-testxmlloader.sh`) should `cd "$(dirname "$0")"` then `exec mono <exe> "$@"`, because `SampleLighter` and `TestXMLLoader` resolve XML relative to the current directory.
+- `StateProto.exe.config` has `<probing privatePath="lib\common;...">`. The flat package layout makes this irrelevant (app base wins), and backslashes are not path separators on Unix. Do not build the `lib/` layout.
+
+## 6. GitHub Release Artifact Set
+
+- `gqhsm-<version>-windows-anycpu.zip`
+- `gqhsm-<version>-linux-anycpu.tar.gz`
+- `gqhsm-<version>-osx-anycpu.tar.gz`
+- optional `gqhsm-<version>-symbols.zip` (PDBs)
+- The editor's runtime closure is the five H2D DLLs + `qf4Net.dll` + `StateProto.exe.config`; `LoggingUtil.dll` is **not** in the closure (the project is not in `H2D.sln`).
+- `MurphyPA.H2D.QF4NetExtensions.csproj` sets `<AssemblyName>MurphaPA.H2D.QF4NetExtensions</AssemblyName>` (missing "y"). Package the actual filename.
+- `ZombieAI.xml` and `XMLStateMachines/*.xml` are `<Content CopyToOutputDirectory="PreserveNewest">`, so they are already in the build outputs; copy them from there, not from source.
+- `Newtonsoft.Json.dll` is a new fourth runtime DLL. A consumer of the standalone `qf4Net.dll` library also needs it.
+- `README-RUN.txt` must state the runtime prerequisites per OS (Windows 4.8; macOS `mono` + `mono-libgdiplus` + XQuartz; Linux `mono-complete` + `libgdiplus` + X11 libs).
+
+## 7. CI Workflow Shape (`.github/workflows/cmake.yml`)
+
+| Lane | Runner | Toolchain install | Configure |
+|------|--------|-------------------|-----------|
+| Windows | `windows-2022` (or repo var → self-hosted) | none beyond the image (VS 2022 + net48 pack) | VS generator, `--config Release` |
+| Linux | `ubuntu-24.04` (or self-hosted) | official Mono repo: `mono-complete msbuild libgdiplus libx11-6 libxext6 libxrender1 libfontconfig1` | Ninja, `-DCMAKE_BUILD_TYPE=Release` |
+| OSX | `macos-15` arm64 (or self-hosted) | `softwareupdate --install-rosetta --agree-to-license`; install Mono 6.12 MDK (x86_64); `brew install cmake ninja` | Ninja, `-DCMAKE_BUILD_TYPE=Release` |
+
+- Checkout with `submodules: recursive`.
+- Self-hosted with hosted fallback: simplest robust form is a `resolve-runners` job or per-lane repository variables with hosted defaults, e.g. `runs-on: ${{ vars.GQHSM_RUNNER_OSX || 'macos-15' }}`. Do not copy the reference's hardcoded self-hosted labels; this repo may not have those runners.
+- Build: `cmake --build <dir> --config Release` (VS) or `cmake --build <dir>` (Ninja). Test: `ctest --test-dir <dir> -C Release --output-on-failure --no-tests=error`.
+- Package: `cmake --build <dir> --target package`; upload with `actions/upload-artifact@v7`.
+- Release job: `on.push.tags: ['v*']`, `permissions: contents: write`, `actions/download-artifact@v8` with `merge-multiple: true`, then `gh release create "$GITHUB_REF_NAME" dist/* --generate-notes` (or `softprops/action-gh-release@v3`).
+- Pin action majors by SHA as the reference does; current majors are checkout v7, upload-artifact v7, download-artifact v8.
+- Do not attempt a GUI smoke test on hosted runners: Linux has no `DISPLAY`; macOS has no reliable XQuartz session. Put GUI launch in a self-hosted/manual job or the phase's human verification.
+- Linux CI caveat: the official Mono repo has no `stable-noble`; use `stable-focal` metadata as documented by the runner-images workaround, and expect Debian 13+ SHA1-key warnings (pin the signing key / use `signed-by`).
+
+## 8. Codebase-Specific Prerequisites (do these before the first CI run)
+
+| Problem | Where | Fix |
+|---------|-------|-----|
+| Solution references `qf4net.csproj`, file is `qf4Net.csproj` | `qf4net/qf4Net.sln:4` | Correct the case in the `.sln` (Linux is case-sensitive) |
+| `HintPath` points at `..\qf4Net\bin\...`, directory is `qf4net` | 4 H2D csproj files | Change to `..\qf4net\bin\$(Configuration)\qf4Net.dll` |
+| `$(ConfigurationName)` is a VS-only macro | Same 4 `HintPath`s | Replace with `$(Configuration)` (or pass `/p:ConfigurationName=$Configuration`) |
+| Mixed v3.5/v4.0 targets | 9 csproj files | Bump to v4.8 (§1) |
+| No 3.5/4.0 targeting packs on Windows CI | n/a | Resolved by the v4.8 bump |
+| Binary `.resx` resources (23 files) | WinForms projects | Use Mono `msbuild` (GenerateResource works); do not use `dotnet msbuild` |
+| Wildcard assembly versions + deterministic build | `AssemblyInfo.cs` files (`1.0.*`) | `/p:Deterministic=false` or pin versions |
+| `System.configuration` reference casing | `MurphyPA.H2D.TestApp.csproj` | Normalize to `System.Configuration` if Linux resolution warns |
+| TestXMLLoader never exits | `qf4net/TestXMLLoader/Main.cs` (`while (true)`) | Do not use as a ctest; add a round-trip harness |
+| User-settings persistence may not work on Mono | `Properties.Settings.Default.Save()` in TestApp/StateProto | Low-risk for load; validate save on macOS/Linux, fall back to a plain config file if it throws |
+| `qf4Net` API use of 4.8-only members | none found (old codebase) | Low risk; if MissingMethodException appears, back off individual APIs |
+
+## 9. Installation (developer machines and CI)
+
+# ---- Windows (Build Tools; PowerShell/cmd) ----
+
+# ---- macOS: build toolchain (Apple Silicon needs Rosetta) ----
+
+# verify: /Library/Frameworks/Mono.framework/Versions/Current/bin/msbuild -version
+
+# ---- macOS: runtime for users / manual QA ----
+
+# ---- Linux: build + runtime ----
+
+# ---- Dependency (once, vendored) ----
+
+# Unix (Ninja)
+
+# macOS: same from build/OSX/Release
+
+# Windows (VS generator)
+
+## 10. Alternatives Considered
+
+| Recommended | Alternative | When the alternative is better |
+|-------------|-------------|-------------------------------|
+| net48 | Stay on v3.5/v4.0 | Never for this project: no Windows CI targeting packs, no VS 2022+ support, more Mono profile risk |
+| Newtonsoft.Json + XmlNodeConverter | Hand-written DTO/JSON contract | If byte-level fidelity or a stable public JSON schema becomes a requirement and the DOM mirror proves too lossy |
+| Newtonsoft.Json | System.Text.Json 11.x (`net462` build) | Only if you also drop XML conversion and accept 8 extra assemblies; not justified here |
+| Mono 6.12 msbuild for build + Mono 6.14.1 for macOS runtime | Build Mono/msbuild from source | Only if Rosetta is unavailable or a 6.14-native build toolchain becomes mandatory |
+| Official Mono apt repo on Linux | Ubuntu 24.04 distro Mono (6.8, xbuild only) | Runtime only; never as the build toolchain |
+| CPack TGZ/ZIP | Manual `tar`/`ditto` in CI (genius-ai-boss style) | If you need `.app` symlink handling (not applicable) or a highly customized install tree |
+| Console round-trip harness + ctest | NUnit 3.14 + `nunit3-console` | When unit tests multiply beyond the round-trip gate |
+| Vendored `Newtonsoft.Json.dll` | `packages.config` + NuGet restore | When dependency count grows enough that manual vendoring is error-prone |
+| Flat single-directory package | `lib/` subdirectory layout matching StateProto's `privatePath` | Not needed; flat layout wins app-base probing and avoids Unix backslash issues |
+
+## 11. What NOT to Use
+
+| Avoid | Why | Use Instead |
+|-------|-----|-------------|
+| Modern .NET 8/10/11 WinForms | Windows-only UI; explicitly out of scope | net48 + Mono |
+| `dotnet build` / `dotnet msbuild` for these old-style WinForms csproj | Unsupported for non-SDK projects; GenerateResource with binary `.resx` is unreliable on non-Windows MSBuild Core | Mono `msbuild` 16.10 / VS MSBuild |
+| Converting to SDK-style csproj this milestone | Mono's msbuild does not reliably build SDK-style projects; large unverifiable diff | Keep old-style csproj, change TFM only |
+| `xbuild` | Deprecated; no net48 support | `msbuild` |
+| Homebrew `mono` as the **build** toolchain | Formula ships `xbuild` but no `msbuild` | Official Mono 6.12 MDK (macOS) / official Mono repo (Linux) |
+| Ubuntu 24.04 distro `mono-devel` as the build toolchain | No `msbuild` package; only xbuild | Official Mono repo `mono-complete` + `msbuild` |
+| Mono 6.12 on Apple Silicon as the **runtime** | x86_64-only package; Rosetta, and Rosetta has an announced end date | Homebrew Mono 6.14.1 (arm64) for runtime |
+| `mkbundle` / native single-file bundling | Fragile with WinForms/libgdiplus and platform natives; large artifacts | Ship IL + `mono` launcher scripts |
+| `.app` bundle for the editor | WinForms under X11 has no native Cocoa UI to bundle; Gatekeeper complexity | Plain directory + `.sh` launchers |
+| `packages.config` + `nuget.exe restore` for one DLL | Adds a second package manager to both vendor toolchains and network to CI | Vendored `Newtonsoft.Json.dll` |
+| `System.Text.Json` for XML⇄JSON | No XML node conversion; 8-package net462 dependency chain | Newtonsoft.Json `XmlNodeConverter` |
+| Byte-for-byte XML round-trip assertions | XmlNodeConverter drops comments/PIs/formatting and normalizes CDATA | Semantic model-dump comparison |
+| Running GUI apps in hosted CI | No `DISPLAY` on Linux; no reliable XQuartz session on macOS | Console tests in CI; GUI smoke on self-hosted/manual |
+| Ignoring path case | Linux is case-sensitive; the sln and HintPaths currently fail there | Fix case in sln/csproj (§8) |
+
+## 12. Stack Patterns by Variant
+
+- Preinstall Mono 6.12 MDK + Rosetta (macOS) / Mono 6.12 + msbuild (Linux) once; keep the same CMake flow.
+- Optionally run the GUI smoke test there (`DISPLAY`/XQuartz available), while hosted CI remains build+console-test only.
+- Try building `mono/msbuild` with the .NET SDK and running it under Mono 6.14; treat as an exploratory phase with a spike, not a roadmap assumption. LOW confidence.
+- MSBuild 18.x + the 4.8 targeting pack are present; the same csproj and commands work. No change needed.
+- The same `osx-anycpu` artifact runs with Mono 6.12 (x86_64) or 6.14.1 (x86_64 bottle where available); document the Mono install, not a separate package.
+- Add NUnit 3.14 + `nunit3-console` as a vendored test stack; keep the ctest wrapper so CI stays generator-agnostic.
+
+## 13. Version Compatibility
+
+| Component A | Compatible with | Notes |
+|-------------|-----------------|-------|
+| .NET Framework 4.8 target | Mono 6.12 / 6.14 runtime | Mono implements the 4.7 API surface plus a 4.8 reference profile; verify any 4.8-only API at runtime |
+| net48 target | Mono msbuild 16.10.1 | Mono 6.6+ ships 4.8 reference assemblies explicitly to enable this |
+| net48 target | VS 2022 17.14 / VS 2026 18.x | 4.8 targeting pack required; VS 2022+ cannot target 4.0–4.5.1 |
+| Newtonsoft.Json 13.0.4 (`net45`) | net48, Mono 6.12/6.14 | No dependency chain on net45 target |
+| libgdiplus 6.2 | Mono 6.12/6.14 (macOS/Linux) | Required for `System.Drawing`; bundled in the official macOS MDK, separate in Homebrew/Linux |
+| XQuartz 2.8.6 | macOS 15/26 | 2.8.6 fixes Apple Silicon alpha blending; known Tahoe resize/refresh issues remain |
+| CMake 4.5.x | Ninja 1.13.2, cmaketemplate (min 3.22) | CMake 4.x works with `cmake_minimum_required(3.22)` |
+| Mono 6.14.1 | macOS arm64 (native) | Latest release (Apr 2025); source-only upstream, Homebrew bottles are the practical install |
+
+## 14. Risks and Open Questions
+
+## 15. Sources
+
+- WineHQ GitLab, Framework Mono 6.14.0 release — https://gitlab.winehq.org/mono/mono/-/releases/mono-6.14.0 (release notes; page is Anubis-protected to automated fetch, contents corroborated by Linuxiac/Phoronix)
+- WineHQ GitLab, Framework Mono 6.14.1 release — https://gitlab.winehq.org/mono/mono/-/releases/mono-6.14.1 (bugfix release, 29 Apr 2025)
+- WineHQ GitLab tags API — https://gitlab.winehq.org/api/v4/projects/mono%2Fmono/repository/tags (6.14.1 latest as of research)
+- Linuxiac, "Framework Mono 6.14 Released..." — https://linuxiac.com/framework-mono-6-14-released-as-the-first-stable-update-in-five-years/ (macOS arm64, X11, libgdiplus 6.2, no binaries)
+- Phoronix, "Wine Releases Framework Mono 6.14" — https://www.phoronix.com/news/Wine-Framework-Mono-6.14
+- Mono download page — https://www.mono-project.com/download/stable/ (official 6.12.0.206 packages; WineHQ stewardship notice)
+- Mono apt repository `Packages.gz` — https://download.mono-project.com/repo/ubuntu/dists/stable-focal/main/binary-amd64/Packages.gz (mono 6.12.0.200, msbuild 16.10.1)
+- Mono macOS 6.12.0.206 package BOM — https://download.mono-project.com/archive/6.12.0/macos-10-universal/MonoFramework-MDK-6.12.0.206.macos10.xamarin.universal.pkg (contains `bin/msbuild`, `lib/mono/4.8-api`, `System.Design.dll`, bundled `libgdiplus.dylib`)
+- Mono source tree (drivers) — https://gitlab.winehq.org/mono/mono/-/tree/mono-6.14.1/mcs/class/System.Windows.Forms (`X11Internal`, `CarbonInternal`; no Cocoa driver)
+- Mono compatibility — https://www.mono-project.com/docs/about-mono/compatibility/ (.NET 4.7 surface, 4.8 reference assemblies)
+- Mono WinForms FAQ — https://www.mono-project.com/docs/faq/winforms/ (libgdiplus, X11, no VisualStyles on Linux/macOS; macOS driver note is stale)
+- Homebrew mono formula — https://formulae.brew.sh/formula/mono and https://raw.githubusercontent.com/Homebrew/homebrew-core/master/Formula/m/mono.rb (6.14.1; `xbuild` but no `msbuild`)
+- Homebrew mono-libgdiplus — https://formulae.brew.sh/formula/mono-libgdiplus (6.2, arm64 bottles)
+- Ubuntu mono-devel / mono-complete (noble) — https://packages.ubuntu.com/noble/mono-complete and .../mono-devel (6.8.0.105; no msbuild)
+- Repology Mono versions — https://repology.org/project/mono/versions (Ubuntu 26.04 / Fedora 44 / Homebrew on 6.14.1; Ubuntu 24.04 on 6.8)
+- GitHub runner images — https://github.com/actions/runner-images/blob/main/images/windows/Windows2022-Readme.md (VS 17.14, 4.8 targeting pack, no 3.5), .../ubuntu/Ubuntu2404-Readme.md (no Mono), .../macos/macos-15-arm64-Readme.md (Homebrew, no Mono)
+- Microsoft, VS Build Tools component IDs — https://learn.microsoft.com/en-us/visualstudio/install/workload-component-id-vs-build-tools (4.8 targeting pack in VS 2026)
+- Microsoft, .NET Framework versions & dependencies — https://learn.microsoft.com/en-us/dotnet/framework/install/versions-and-dependencies (4.8 in-box on Windows 11)
+- NuGet Newtonsoft.Json — https://www.nuget.org/packages/Newtonsoft.Json (13.0.4; net20/35/40/45/standard; MIT)
+- NuGet System.Text.Json — https://www.nuget.org/packages/System.Text.Json (11.0.0; net462 minimum)
+- XQuartz releases — https://www.xquartz.org/releases/ (2.8.6, Jul 2026)
+- GitHub Actions releases — https://github.com/actions/checkout/releases (v7.0.1), https://github.com/actions/upload-artifact/releases (v7.0.2), https://github.com/actions/download-artifact/releases (v8.0.2), https://github.com/softprops/action-gh-release/releases (v3.0.4)
+- CMake / Ninja releases — https://github.com/Kitware/CMake/releases (v4.5.1), https://github.com/ninja-build/ninja/releases (v1.13.2)
+- Local reference repo: `/Users/Shared/SSDevelopment/Development/GeniusVentures/GeniusNetwork/apps/genius-ai-boss` — `CMakeLists.txt`, `build/<Platform>/CMakeLists.txt`, `build/CommonBuildParameters.cmake`, `.github/workflows/cmake.yml`
+
+## Roadmap Implications (for SUMMARY/roadmap creation)
+
+<!-- GSD:stack-end -->
